@@ -47,6 +47,31 @@ Or run it without linking:
 node .\bin\why.js --help
 ```
 
+## How `why` looks in your Git graph
+
+```mermaid
+flowchart LR
+  M0["main: a1b2c3d (base)"] --> F1["feat/retries: e4f5a6b\n+ src/api.js\n+ .why/changes/C-101.json\nWhy-Change: C-101"]
+  M0 --> F2["feat/auth: b7c8d9e\n+ src/auth.js\n+ .why/changes/C-202.json\nWhy-Change: C-202"]
+  F1 --> R1["rebase onto main\nnew SHA: 99aa11b\nWhy-Change: C-101 kept"]
+  F2 --> M1["PR / merge into main"]
+  R1 --> M1
+  M1 --> REV["human review receipt\n.why/reviews/C-101/r1.json\n(SHA-256 of src/api.js)"]
+```
+
+### Quick answers for first-time users
+
+| Question a user asks | Direct answer / command |
+|---|---|
+| **Where does `why` actually live?** | Plain files in `.why/` (`decisions/`, `changes/`, `links/`, `reviews/`) plus a `Why-Change: <C-ID>` trailer on the Git commit message. Unfinished task logs stay in ignored `.why/work/`. |
+| **How do I see what changed *and* why?** | Run `why show HEAD --diff` (or `--format md` to paste straight into a PR description). |
+| **I'm staring at one weird line — why is it here?** | Run `why blame src/api.js:12`. It runs `git blame -L`, finds the commit's `Why-Change` trailer, and prints its goal & linked decisions. |
+| **I just came back — what did agents do while I was away?** | Run `why recap --since 24h` to see recent changes, decisions, abandoned tasks, stale reviews, and audit issues. |
+| **Where did we ever talk about retries / backoff?** | Run `why search "backoff"` across all decisions, goals, requests, file paths, remarks, and reported tests. |
+| **What if a *new* agent edits a file without running `why`?** | Nothing is faked: the new commit shows `[no capsule]` in `why audit`, `why blame file:line` reports no trailer, and any earlier review receipt on that file flips to `stale` / `needs re-review`. |
+| **How do I check everything with plain Git (no `why` CLI)?** | `git log --format="%h %s [%(trailers:key=Why-Change,valueonly,separator=,)]"` or `git log --grep="^Why-Change: C-" --oneline`. |
+| **What if I want `.why/` kept private?** | Add `.why/` to your repo's `.gitignore` — everything still works locally on your machine with zero network calls. |
+
 ## Recommended Git-native workflow
 
 Run inside a Git project with a clean code worktree:
