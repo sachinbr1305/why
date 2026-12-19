@@ -16,6 +16,17 @@
 
 ![Illustrative why Git-level CLI review preview in a terminal](./docs/why-cli-preview.svg)
 
+### Audio explainer (1 min)
+
+[Listen to the spoken explainer (`docs/why-explainer.mp3`, 533 KiB)](./docs/why-explainer.mp3) — covers what `why` solves and how each command helps.
+
+<details>
+<summary>Read transcript</summary>
+
+> Meet `why`. AI coding agents can write hundreds of lines of code while you are away. Git diff tells you what changed, but understanding why those changes were made is a completely different problem. `why` is a local-first, zero-dependency CLI that sits right beside Git. It records your design decisions in readable Markdown, captures task requests and evidence, and fingerprints the exact staged Git diff with SHA-256. Each commit links back to its capsule with a standard `Why-Change` trailer, so provenance survives ordinary rebases and works with plain Git. With `why recap`, see what agents did while you were away. With `why blame`, jump straight from any line to its decision. With `why show --diff`, inspect a PR-ready net diff alongside its rationale. With `why search`, find why a concept exists across your whole history. And with `why audit` and `why doctor`, verify trailers and guardrails across any repository of any size. Git records what changed. `why` keeps the evidence for why.
+
+</details>
+
 `why` complements Git; it does not replace Git, code review, tests, or engineering judgment. An agent's explanation is evidence, not proof; a review acknowledgement is not test success or release approval.
 
 ## What Git does, and what `why` adds
@@ -291,6 +302,7 @@ docs/why-logo.svg           project logo (SVG)
 docs/why-demo.svg           animated workflow demo (SVG)
 docs/why-architecture.svg   Git-level provenance flow diagram
 docs/why-cli-preview.svg   illustrative terminal preview
+docs/why-explainer.mp3     1-minute spoken audio explainer
 ```
 
 ## Development
