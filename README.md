@@ -4,9 +4,11 @@
 
 `why` is a local-first CLI that connects design decisions to AI coding-agent edits. It records decisions in readable Markdown, captures structured task evidence, and fingerprints the actual staged Git diff in a change capsule.
 
-> **Illustrative terminal preview** using synthetic sample data. This project currently has a CLI, not a graphical app.
+> **Illustrative visuals** using synthetic sample data. This project is a CLI, not a graphical app.
 
-![Illustrative why review workflow in a terminal](./docs/why-cli-preview.svg)
+![How why attaches provenance to Git](./docs/why-architecture.svg)
+
+![Illustrative why Git-level CLI review preview in a terminal](./docs/why-cli-preview.svg)
 
 `why` complements Git; it does not replace Git, code review, tests, or engineering judgment. An agent's explanation is evidence, not proof; a review acknowledgement is not test success or release approval.
 
@@ -216,6 +218,7 @@ src/git-capsule.js         staged diff fingerprinting and trailer lookup
 src/transcript.js          Claude Code and agent-neutral JSONL importers
 test/                      synthetic, offline node:test cases
 docs/design.md             Git comparison, threat boundaries, and failure modes
+docs/why-architecture.svg   Git-level provenance flow diagram
 docs/why-cli-preview.svg   illustrative terminal preview
 ```
 
@@ -225,4 +228,6 @@ docs/why-cli-preview.svg   illustrative terminal preview
 npm test
 ```
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) for project rules.
+## License
+
+MIT — see [LICENSE](./LICENSE). Contributions are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) for project rules.

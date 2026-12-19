@@ -1,29 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700" viewBox="0 0 1120 700" role="img" aria-labelledby="title description">
-  <title id="title">Illustrative why CLI review preview</title>
-  <desc id="description">A terminal-style view showing an agent change, its user request and agent remark, the patch, and a needs-review status.</desc>
-  <rect width="1120" height="700" rx="18" fill="#0b1220"/>
-  <rect x="1" y="1" width="1118" height="698" rx="17" fill="none" stroke="#293548" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="720" viewBox="0 0 1120 720" role="img" aria-labelledby="title description">
+  <title id="title">Illustrative why CLI Git-level review preview</title>
+  <desc id="description">A terminal-style preview showing why recap, why audit, why blame file:line, and why show HEAD --diff with synthetic sample data.</desc>
+  <rect width="1120" height="720" rx="18" fill="#0b1220"/>
+  <rect x="1" y="1" width="1118" height="718" rx="17" fill="none" stroke="#293548" stroke-width="2"/>
   <path d="M18 1h1084a17 17 0 0 1 17 17v50H1V18A17 17 0 0 1 18 1Z" fill="#172235"/>
   <circle cx="31" cy="34" r="7" fill="#fb7185"/>
   <circle cx="55" cy="34" r="7" fill="#fbbf24"/>
   <circle cx="79" cy="34" r="7" fill="#34d399"/>
-  <text x="560" y="40" fill="#a8b5c8" font-family="Segoe UI, Arial, sans-serif" font-size="16" text-anchor="middle">Illustrative terminal preview · synthetic sample</text>
+  <text x="560" y="40" fill="#a8b5c8" font-family="Segoe UI, Arial, sans-serif" font-size="16" text-anchor="middle">Illustrative terminal preview · synthetic sample data</text>
 
-  <text x="54" y="112" fill="#7dd3fc" font-family="Consolas, monospace" font-size="19">$ why review</text>
-  <text x="54" y="147" fill="#e2e8f0" font-family="Consolas, monospace" font-size="17">C-20261219T101405123-a13c9f  API retries — 1 file(s) [needs review]</text>
-  <text x="78" y="180" fill="#cbd5e1" font-family="Consolas, monospace" font-size="16">src/api.js (2 edit(s))</text>
-  <text x="78" y="211" fill="#a5b4fc" font-family="Consolas, monospace" font-size="16">Asked: Keep retries bounded so a failed service cannot hang requests.</text>
-  <text x="78" y="248" fill="#7dd3fc" font-family="Consolas, monospace" font-size="15">Inspect: why show C-20261219T101405123-a13c9f</text>
-  <text x="78" y="275" fill="#7dd3fc" font-family="Consolas, monospace" font-size="15">Acknowledge/re-acknowledge: why review mark C-20261219T101405123-a13c9f</text>
+  <text x="50" y="106" fill="#7dd3fc" font-family="Consolas, monospace" font-size="18">$ why recap --since 24h</text>
+  <text x="50" y="136" fill="#cbd5e1" font-family="Consolas, monospace" font-size="15">Changes captured in window: 1   Decisions recorded: 1   Abandoned tasks: 1</text>
+  <text x="50" y="164" fill="#fbbf24" font-family="Consolas, monospace" font-size="15">Attention needed: 1 change(s) awaiting review (0 stale), 0 audit issue(s), 1 verified commit(s).</text>
 
-  <rect x="48" y="310" width="1024" height="1" fill="#293548"/>
-  <text x="54" y="352" fill="#7dd3fc" font-family="Consolas, monospace" font-size="19">$ why show C-20261219T101405123-a13c9f</text>
-  <text x="54" y="389" fill="#e2e8f0" font-family="Consolas, monospace" font-size="16">C-20261219T101405123-a13c9f — API retries (Example Agent)</text>
-  <text x="54" y="419" fill="#a5b4c8" font-family="Consolas, monospace" font-size="15">Captured: 2026-12-19T10:14:05Z | Session: example-session | Review: needs review</text>
-  <text x="54" y="464" fill="#fbbf24" font-family="Consolas, monospace" font-size="15">Request: Keep retries bounded so a failed service cannot hang requests.</text>
-  <text x="54" y="495" fill="#c4b5fd" font-family="Consolas, monospace" font-size="15">Agent remark: I am capping attempts and adding backoff.</text>
-  <text x="54" y="537" fill="#64748b" font-family="Consolas, monospace" font-size="14">@@ -12,2 +12,3 @@</text>
-  <text x="54" y="568" fill="#fb7185" font-family="Consolas, monospace" font-size="15">- return fetch(url);</text>
-  <text x="54" y="598" fill="#34d399" font-family="Consolas, monospace" font-size="15">+ return retry(() =&gt; fetch(url), { maxAttempts: 3 });</text>
-  <text x="54" y="651" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="14">Evidence is not proof: compare with Git, inspect tests, then acknowledge deliberately.</text>
+  <rect x="46" y="188" width="1028" height="1" fill="#293548"/>
+
+  <text x="50" y="226" fill="#7dd3fc" font-family="Consolas, monospace" font-size="18">$ why audit --strict</text>
+  <text x="50" y="258" fill="#34d399" font-family="Consolas, monospace" font-size="15">92e9608  [verified]    Add bounded retries (C-20261219T101405-a13c9f)</text>
+  <text x="50" y="286" fill="#94a3b8" font-family="Consolas, monospace" font-size="15">bd79cb0  [no capsule]  Initial setup</text>
+  <text x="50" y="314" fill="#cbd5e1" font-family="Consolas, monospace" font-size="15">Audit summary: 1 verified, 0 mismatch(es), 0 missing, 1 unlinked.</text>
+
+  <rect x="46" y="338" width="1028" height="1" fill="#293548"/>
+
+  <text x="50" y="376" fill="#7dd3fc" font-family="Consolas, monospace" font-size="18">$ why blame src/api.js:12</text>
+  <text x="50" y="407" fill="#e2e8f0" font-family="Consolas, monospace" font-size="15">src/api.js:12  92e9608  Dev — Add bounded retries</text>
+  <text x="50" y="434" fill="#cbd5e1" font-family="Consolas, monospace" font-size="15">  Line: return retry(() =&gt; fetch(url), { maxAttempts: 3 });</text>
+  <text x="50" y="461" fill="#34d399" font-family="Consolas, monospace" font-size="15">  Why-Change: C-20261219T101405-a13c9f [verified]  ·  Decisions: D-20261219T101201-7b4d2a</text>
+
+  <rect x="46" y="485" width="1028" height="1" fill="#293548"/>
+
+  <text x="50" y="523" fill="#7dd3fc" font-family="Consolas, monospace" font-size="18">$ why show HEAD --diff --format md</text>
+  <text x="50" y="553" fill="#c4b5fd" font-family="Consolas, monospace" font-size="15">Remark (Edit · step-7): Cap retries to prevent unbounded waits on transient errors.</text>
+  <text x="50" y="582" fill="#64748b" font-family="Consolas, monospace" font-size="14">diff --git a/src/api.js b/src/api.js</text>
+  <text x="50" y="608" fill="#fb7185" font-family="Consolas, monospace" font-size="15">- return fetch(url);</text>
+  <text x="50" y="634" fill="#34d399" font-family="Consolas, monospace" font-size="15">+ return retry(() =&gt; fetch(url), { maxAttempts: 3 });</text>
+
+  <text x="50" y="684" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="14">Evidence is not proof: compare with Git, inspect tests, then acknowledge with `why review mark &lt;C-ID&gt;`.</text>
 </svg>
