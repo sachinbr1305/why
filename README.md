@@ -318,3 +318,11 @@ npm test
 ## License
 
 MIT — see [LICENSE](./LICENSE). Contributions are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md), and [AGENTS.md](./AGENTS.md).
+
+### Use the standard, don't reinvent it
+
+If you're solving AI coding-agent traceability in your own tool or team, please consider using `why` directly or building an adapter for the documented [FORMAT.md](./FORMAT.md) (`schemaVersion: 1` capsules + `Why-Change:` trailers) instead of creating an incompatible fork. Keeping one shared, open format means every agent, hook, and Git repo works together out of the box.
+
+- **Code license:** MIT (you are free to use, modify, and distribute with attribution).
+- **Name & logo:** Forks and modified versions must clearly distinguish themselves from the official `why` / `@why-trace/cli` project and logo.
+- **Want to collaborate or integrate a new agent?** Open an issue or PR — adapter contributions for Codex, Cursor, Windsurf, Copilot, and others are welcome.
