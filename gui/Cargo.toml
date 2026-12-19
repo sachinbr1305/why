@@ -1,0 +1,15 @@
+[package]
+name = "why-gui"
+version = "0.2.0"
+edition = "2021"
+description = "Native desktop GUI for why — Git-linked AI coding-agent provenance"
+license = "MIT"
+repository = "https://github.com/sachinbr1305/why"
+
+[dependencies]
+eframe = "0.29"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

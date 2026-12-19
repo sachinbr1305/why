@@ -294,6 +294,21 @@ More trade-offs and follow-up ideas are in [docs/design.md](./docs/design.md).
 - `.why/work/` is ignored locally by `.why/.gitignore`; it contains unfinished task event logs and should not be committed.
 - Terminal control sequences in imported text are removed from CLI display.
 
+## Desktop GUI (Rust)
+
+An optional native desktop companion built in Rust (`eframe`/`egui`) lives in [gui/](./gui/). It wraps the exact same `why` CLI and `.why/` `schemaVersion: 1` format in a calm, split-pane dark interface:
+
+- **Sidebar views:** `Recap`, `Git Audit` (with Strict Check), `History`, `Search`, `Line Blame`, and `Doctor & Hooks` (with one-click `Install Hooks`).
+- **Inspector pane:** inspect `HEAD`, any `C-ID`, `D-ID`, or commit SHA with syntax-colored net Git diff, `Verify`, `Mark Reviewed`, and `PR Markdown` buttons.
+
+Build and run locally (requires Rust stable):
+
+```powershell
+cargo run --manifest-path gui/Cargo.toml --release
+```
+
+Prebuilt native binaries for Windows, macOS, and Linux are built and attached to GitHub Releases automatically by [.github/workflows/release-gui.yml](./.github/workflows/release-gui.yml) when a `v*` tag is pushed (or via `workflow_dispatch`).
+
 ## Project layout
 
 ```text
@@ -304,6 +319,7 @@ src/git-capsule.js         staged diff fingerprinting and trailer lookup
 src/transcript.js          Claude Code and agent-neutral JSONL importers
 test/                      synthetic, offline node:test cases
 docs/design.md             Git comparison, threat boundaries, and failure modes
+gui/                       optional native Rust (eframe/egui) desktop GUI
 docs/why-logo.svg           project logo (SVG)
 docs/why-demo.svg           animated workflow demo (SVG)
 docs/why-architecture.svg   Git-level provenance flow diagram
