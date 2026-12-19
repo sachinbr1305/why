@@ -28,6 +28,7 @@ import {
   blameLine,
   capsuleDiff,
   checkCommitMessage,
+  commitIndex,
   commitsForChange,
   finishTask,
   hooksStatus,
@@ -283,6 +284,7 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
       }
     }
 
+    const commitsByChange = commitIndex(root);
     for (const change of listChanges(root)) {
       const fields = [
         change.id,
@@ -298,7 +300,7 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
       const matched = fields.find((field) => field.toLowerCase().includes(needle));
       if (matched) {
         const state = changeReviewState(root, change).state;
-        const commits = commitsForChange(root, change.id);
+        const commits = commitsByChange.get(change.id) ?? [];
         hits.push({
           kind: 'change',
           date: change.capturedAt,
@@ -329,13 +331,14 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
     const options = parseOptions(args);
     const limit = options.limit === undefined ? Infinity : Number(options.limit);
     if (!Number.isInteger(limit) || limit < 1) throw new Error('--limit must be a positive integer');
+    const commitsByChange = commitIndex(root);
     const rows = [
       ...listDecisions(root).map((decision) => ({
         date: decision.date, id: decision.id, text: `${decision.title} [${decision.status}]`,
       })),
       ...listChanges(root).map((change) => {
         const state = changeReviewState(root, change).state;
-        const commits = commitsForChange(root, change.id);
+        const commits = commitsByChange.get(change.id) ?? [];
         return {
           date: change.capturedAt,
           id: change.id,
@@ -591,6 +594,7 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
       io.log(`No captured agent edits for ${requestedPath}.`);
       return;
     }
+    const commitsByChange = commitIndex(root);
     for (const { change, file } of matches) {
       const state = changeReviewState(root, change);
       io.log(`${change.id} ${change.capturedAt.slice(0, 10)} — ${change.label ?? 'Agent session'} [${stateLabel(state.state)}]`);
@@ -601,7 +605,7 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
       }
       const links = linkedDecisions(root, change.id);
       if (links.length) io.log(`  Decisions: ${links.join(', ')}`);
-      const commits = commitsForChange(root, change.id);
+      const commits = commitsByChange.get(change.id) ?? [];
       if (commits.length) io.log(`  Git commits: ${commits.join(', ')}`);
     }
     return;

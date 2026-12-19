@@ -1,10 +1,16 @@
-# why
+<p align="center">
+  <img src="./docs/why-logo.svg" alt="why logo" width="84" height="84" />
+</p>
 
-**Git records what changed. `why` keeps the evidence for why it changed.**
+<h1 align="center">why</h1>
+
+<p align="center"><strong>Git records what changed. <code>why</code> keeps the evidence for why it changed.</strong></p>
 
 `why` is a local-first CLI that connects design decisions to AI coding-agent edits. It records decisions in readable Markdown, captures structured task evidence, and fingerprints the actual staged Git diff in a change capsule.
 
 > **Illustrative visuals** using synthetic sample data. This project is a CLI, not a graphical app.
+
+![Animated why workflow demo](./docs/why-demo.svg)
 
 ![How why attaches provenance to Git](./docs/why-architecture.svg)
 
@@ -129,12 +135,14 @@ Nothing is sent by this CLI: it makes no server or model calls. If `.why/` is co
 
 This is a focused design comparison, not an exhaustive product survey (sources reviewed 2026-12-19):
 
-| Approach | What its official documentation says it provides | How it relates to `why` |
-|---|---|---|
-| [Git commit trailers](https://git-scm.com/docs/git-interpret-trailers) | Key-value metadata at the end of a commit message; Git can add or parse trailer blocks. | Used for the capsule-to-commit pointer, not as a substitute for the capsule. |
-| [Git notes](https://git-scm.com/docs/git-notes) | Notes annotate Git objects without changing them and are stored under a notes ref by default. | A possible alternative for metadata; `why` uses the more visible commit-message link and keeps detailed evidence in project files. |
-| [GitHub Copilot sessions](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github) | Copilot sessions represent conversation/activity and can continue across supported Copilot surfaces. | Provider-managed conversation continuity is complementary to `why`'s selected, Git-linked project evidence. |
-| [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) | Shared conventions for GenAI spans, metrics, and events, including client and MCP conventions. | Runtime telemetry is a different layer; `why` records source-change context and a Git patch fingerprint. |
+| Approach | Strengths | Trade-offs / problems | How `why` relates |
+|---|---|---|---|
+| [Git commit trailers](https://git-scm.com/docs/git-interpret-trailers) | Travels automatically with `git push`/`pull` and rebases; zero daemons; searchable with plain Git. | Commit-level only by itself. | Used for `Why-Change: <C-ID>`, paired with `why blame file:line` and SHA-256 diff verification. |
+| [Git notes (`git-ai`, `backstory`, `shift-log`)](https://git-scm.com/docs/git-notes) | Does not alter commit hashes; supports rich/line-level metadata under `refs/notes/*`. | Notes are **not** pushed/fetched by default, can be lost on server-side squash merges, and need sync hooks/daemons. | `why` avoids hidden refs for core links so provenance works with plain Git; keeps detailed records in `.why/`. |
+| [SpecStory (`.specstory/history/`)](https://github.com/getspecstory/specstory) | Human-readable Markdown transcripts checked into Git; great for IDE/session history. | Full transcripts bloat repos, raise secret-exposure risk, and are not bound to the staged Git diff hash. | `why` stores compact selected evidence + patch SHA-256 + `why doctor` secret pattern warnings. |
+| [Entire (`entire/checkpoints/v1` shadow branch)](https://github.com/entireio/cli) | Keeps `main` history clean while recording agent checkpoints on an isolated branch. | Requires syncing a separate branch and companion tooling; less visible in standard `git show`/`git log`. | `why` keeps one simple commit trailer visible in ordinary Git history and optional `excludePaths` guardrails. |
+| [GitHub Copilot sessions](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github) | Provider-managed conversation continuity across supported surfaces. | Tied to one vendor/surface. | `why` stays agent-neutral and repository-local. |
+| [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) | Standardized runtime spans, metrics, and events for observability backends. | Runtime telemetry, not durable source-change review/provenance. | Complementary layer; `why` focuses on Git-linked intent, decisions, and review freshness. |
 
 These sources support the design choices above; they do not establish that `why` is more secure or comprehensive than other tools.
 
@@ -242,6 +250,8 @@ src/git-capsule.js         staged diff fingerprinting and trailer lookup
 src/transcript.js          Claude Code and agent-neutral JSONL importers
 test/                      synthetic, offline node:test cases
 docs/design.md             Git comparison, threat boundaries, and failure modes
+docs/why-logo.svg           project logo (SVG)
+docs/why-demo.svg           animated workflow demo (SVG)
 docs/why-architecture.svg   Git-level provenance flow diagram
 docs/why-cli-preview.svg   illustrative terminal preview
 ```

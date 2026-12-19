@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="320" viewBox="0 0 1120 320" role="img" aria-labelledby="demo-title demo-desc">
+  <title id="demo-title">Animated why Git-level workflow</title>
+  <desc id="demo-desc">A looping animated terminal demo showing why start, why finish, git commit with Why-Change trailer, and why blame/audit.</desc>
+  <style>
+    .line { opacity: 0; font-family: Consolas, Menlo, monospace; font-size: 16px; }
+    @keyframes step1 { 0%, 4% { opacity: 0; } 8%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes step2 { 0%, 22% { opacity: 0; } 26%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes step3 { 0%, 42% { opacity: 0; } 46%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes step4 { 0%, 62% { opacity: 0; } 66%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    .s1 { animation: step1 10s infinite ease-in-out; }
+    .s2 { animation: step2 10s infinite ease-in-out; }
+    .s3 { animation: step3 10s infinite ease-in-out; }
+    .s4 { animation: step4 10s infinite ease-in-out; }
+    .cursor { animation: blink 1s infinite; }
+    .bar { animation: pulse 2.4s infinite ease-in-out; }
+  </style>
+
+  <rect width="1120" height="320" rx="18" fill="#0b1220"/>
+  <rect x="1" y="1" width="1118" height="318" rx="17" fill="none" stroke="#293548" stroke-width="2"/>
+  <path d="M18 1h1084a17 17 0 0 1 17 17v44H1V18A17 17 0 0 1 18 1Z" fill="#172235"/>
+  <circle cx="30" cy="30" r="6.5" fill="#fb7185"/>
+  <circle cx="52" cy="30" r="6.5" fill="#fbbf24"/>
+  <circle cx="74" cy="30" r="6.5" fill="#34d399"/>
+  <text x="560" y="35" fill="#a8b5c8" font-family="Segoe UI, Arial, sans-serif" font-size="14" text-anchor="middle">why · animated workflow demo (synthetic)</text>
+
+  <!-- Step 1 -->
+  <text x="44" y="102" class="line s1" fill="#7dd3fc">$ why start --goal "Bound API retries" --agent "Claude Code"</text>
+  <text x="44" y="126" class="line s1" fill="#94a3b8">T-20261219-a1b2c3 started from 92e9608  ·  clean worktree verified</text>
+
+  <!-- Step 2 -->
+  <text x="44" y="162" class="line s2" fill="#7dd3fc">$ git add -- src/api.js &amp;&amp; why finish T-20261219-a1b2c3</text>
+  <text x="44" y="186" class="line s2" fill="#c4b5fd">C-20261219-f9e8d7 capsule created  ·  SHA-256 of exact staged diff</text>
+
+  <!-- Step 3 -->
+  <text x="44" y="222" class="line s3" fill="#7dd3fc">$ git commit -m "Add bounded retries"   <tspan fill="#fbbf24"># hook appends Why-Change: C-20261219-f9e8d7</tspan></text>
+
+  <!-- Step 4 -->
+  <text x="44" y="258" class="line s4" fill="#34d399">✓ why audit --strict   1 verified, 0 mismatch, 0 missing</text>
+  <text x="44" y="282" class="line s4" fill="#e2e8f0">→ why blame src/api.js:12  |  why show HEAD --diff --format md  |  why search backoff<tspan class="cursor" fill="#38bdf8"> ▊</tspan></text>
+
+  <!-- Subtle bottom status glow -->
+  <rect x="44" y="302" width="1032" height="3" rx="1.5" fill="#1e293b"/>
+  <rect x="44" y="302" width="260" height="3" rx="1.5" fill="#38bdf8" class="bar"/>
+</svg>

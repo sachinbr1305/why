@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">why logo</title>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)" stroke="#334155" stroke-width="2"/>
+  <!-- Git provenance line -->
+  <path d="M40 34 v60" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+  <!-- Branch curving into question-mark arc -->
+  <path d="M40 66 C 40 42, 86 28, 86 52 C 86 68, 66 68, 66 80" fill="none" stroke="url(#accent)" stroke-width="7" stroke-linecap="round"/>
+  <!-- Nodes -->
+  <circle cx="40" cy="34" r="9" fill="#0f172a" stroke="#38bdf8" stroke-width="5"/>
+  <circle cx="40" cy="94" r="9" fill="#0f172a" stroke="#34d399" stroke-width="5"/>
+  <!-- Question dot = provenance spark -->
+  <circle cx="66" cy="95" r="7" fill="#a78bfa"/>
+</svg>

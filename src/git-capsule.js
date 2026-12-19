@@ -180,6 +180,30 @@ export function commitsForChange(root, changeId) {
   }
 }
 
+export function commitIndex(root) {
+  const index = new Map();
+  let raw;
+  try {
+    raw = gitBuffer(root, ['log', '--all', '--format=%H%x00%(trailers:key=Why-Change,valueonly,separator=%x1f)%x1e']).toString('utf8');
+  } catch (error) {
+    if (error.message.includes('not a git repository') || error.code === 'ENOENT') return index;
+    throw error;
+  }
+  for (const record of raw.split('\x1e')) {
+    const trimmed = record.replace(/^\r?\n/, '');
+    if (!trimmed) continue;
+    const [commit = '', trailerRaw = ''] = trimmed.split('\0');
+    if (!commit || !trailerRaw) continue;
+    const ids = new Set(trailerRaw.split('\x1f').map((item) => item.trim()).filter((item) => /^C-[A-Za-z0-9-]+$/.test(item)));
+    for (const id of ids) {
+      const list = index.get(id) ?? [];
+      list.push(commit);
+      index.set(id, list);
+    }
+  }
+  return index;
+}
+
 export function resolveCommitChanges(root, ref) {
   const commit = gitText(root, ['rev-parse', '--verify', `${ref}^{commit}`]);
   const subject = gitText(root, ['log', '-1', '--format=%s', commit]);
