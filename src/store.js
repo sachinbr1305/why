@@ -4,7 +4,22 @@ import path from 'node:path';
 
 export const STORE_DIR = '.why';
 export const SCHEMA_VERSION = 1;
+export const DEFAULT_GUARDRAILS = {
+  maxFilesPerCapsule: 100,
+  maxPatchBytes: 2 * 1024 * 1024,
+  maxEventTextChars: 2000,
+  excludePaths: [],
+  warnOnPotentialSecrets: true,
+};
 const ID_PATTERN = /^([DC])-[A-Za-z0-9-]+$/;
+
+const SECRET_PATTERNS = [
+  { name: 'private-key', regex: /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/ },
+  { name: 'aws-access-key', regex: /\bAKIA[0-9A-Z]{16}\b/ },
+  { name: 'github-token', regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
+  { name: 'slack-token', regex: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
+  { name: 'generic-api-key', regex: /\b(?:api[_-]?key|access[_-]?token|secret[_-]?key)\s*[:=]\s*["']?[A-Za-z0-9_\-.]{16,}/i },
+];
 
 export function initProject(directory) {
   const root = path.resolve(directory);
@@ -15,10 +30,61 @@ export function initProject(directory) {
   writeFileSync(path.join(store, '.gitignore'), '/work/\n', { flag: 'wx' });
   writeFileSync(
     path.join(store, 'config.json'),
-    `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, createdAt: new Date().toISOString() }, null, 2)}\n`,
+    `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, createdAt: new Date().toISOString(), guardrails: DEFAULT_GUARDRAILS }, null, 2)}\n`,
     { flag: 'wx' },
   );
   return root;
+}
+
+export function readConfig(root) {
+  const configPath = path.join(root, STORE_DIR, 'config.json');
+  const raw = JSON.parse(readFileSync(configPath, 'utf8'));
+  const custom = raw.guardrails && typeof raw.guardrails === 'object' ? raw.guardrails : {};
+  const positiveInt = (value, fallback) => (Number.isInteger(value) && value > 0 ? value : fallback);
+  const excludePaths = Array.isArray(custom.excludePaths)
+    ? custom.excludePaths.filter((item) => typeof item === 'string' && item.trim() && !item.includes('..') && !path.isAbsolute(item)).map((item) => item.trim())
+    : [];
+  return {
+    ...raw,
+    guardrails: {
+      maxFilesPerCapsule: positiveInt(custom.maxFilesPerCapsule, DEFAULT_GUARDRAILS.maxFilesPerCapsule),
+      maxPatchBytes: positiveInt(custom.maxPatchBytes, DEFAULT_GUARDRAILS.maxPatchBytes),
+      maxEventTextChars: positiveInt(custom.maxEventTextChars, DEFAULT_GUARDRAILS.maxEventTextChars),
+      excludePaths,
+      warnOnPotentialSecrets: typeof custom.warnOnPotentialSecrets === 'boolean'
+        ? custom.warnOnPotentialSecrets
+        : DEFAULT_GUARDRAILS.warnOnPotentialSecrets,
+    },
+  };
+}
+
+export function detectPotentialSecrets(text) {
+  if (!text || typeof text !== 'string') return [];
+  return SECRET_PATTERNS.filter((pattern) => pattern.regex.test(text)).map((pattern) => pattern.name);
+}
+
+export function storeStats(root) {
+  const store = path.join(root, STORE_DIR);
+  let totalBytes = 0;
+  let fileCount = 0;
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) {
+        fileCount++;
+        try {
+          totalBytes += readFileSync(full).length;
+        } catch {
+          // Ignore unreadable transient files.
+        }
+      }
+    }
+  };
+  walk(store);
+  return { totalBytes, fileCount };
 }
 
 export function findProjectRoot(start = process.cwd()) {

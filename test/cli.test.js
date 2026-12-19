@@ -426,3 +426,58 @@ test('supports PR-style show --diff (text and md), line-level blame, and recap',
   assert.match(recapOut.output.join('\n'), /1 change\(s\) awaiting review/);
   assert.match(recapOut.output.join('\n'), /1 verified recent commit\(s\)/);
 });
+
+test('enforces configurable guardrails, excludePaths, secret warnings, and why doctor', async (context) => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+  } catch {
+    context.skip('Git is not installed');
+    return;
+  }
+  const root = project();
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: root });
+  execFileSync('git', ['config', 'user.name', 'Why Test'], { cwd: root });
+  execFileSync('git', ['config', 'user.email', 'why-test@example.invalid'], { cwd: root });
+  mkdirSync(path.join(root, 'src'));
+  mkdirSync(path.join(root, 'dist'));
+  writeFileSync(path.join(root, 'src', 'index.js'), 'export const v = 1;\n');
+  execFileSync('git', ['add', 'src/index.js'], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', 'base'], { cwd: root });
+  await main(['init', root], captureOutput().io);
+
+  // Configure monorepo-friendly excludePaths and a tight maxFilesPerCapsule guardrail.
+  const configFile = path.join(root, '.why', 'config.json');
+  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  config.guardrails.excludePaths = ['dist/**'];
+  config.guardrails.maxFilesPerCapsule = 1;
+  writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
+
+  // Dirty generated output under excluded path should not block start/finish.
+  writeFileSync(path.join(root, 'dist', 'bundle.js'), '/* generated */\n');
+  const startOut = captureOutput();
+  await main(['start', '--goal', 'Guardrail check'], startOut.io, root);
+  const taskId = startOut.output[0].split(' ')[0];
+
+  // Synthetic fake token string built dynamically so scanners never confuse it with a real credential.
+  const fakeToken = ['ghp', '_', 'A'.repeat(24)].join('');
+  const recordOut = captureOutput();
+  await main(['record', taskId, '--type', 'request', '--text', `Avoid hardcoding ${fakeToken}`], recordOut.io, root);
+  assert.match(recordOut.output.join('\n'), /potential secret pattern\(s\) detected \(github-token\)/);
+  assert.doesNotMatch(recordOut.output.join('\n'), new RegExp(fakeToken));
+
+  writeFileSync(path.join(root, 'src', 'index.js'), 'export const v = 2;\n');
+  writeFileSync(path.join(root, 'src', 'extra.js'), 'export const x = 1;\n');
+  execFileSync('git', ['add', 'src/index.js', 'src/extra.js'], { cwd: root });
+  const finishOut = captureOutput();
+  await main(['finish', taskId], finishOut.io, root);
+  assert.match(finishOut.output.join('\n'), /above guardrails\.maxFilesPerCapsule \(1\)/);
+
+  const doctorOut = captureOutput();
+  await main(['doctor'], doctorOut.io, root);
+  const doctorText = doctorOut.output.join('\n');
+  assert.match(doctorText, /Excluded paths: dist\/\*\*/);
+  assert.match(doctorText, /Potential secret warning in 1 record\(s\) \(values not printed\)/);
+  assert.match(doctorText, /github-token/);
+  assert.doesNotMatch(doctorText, new RegExp(fakeToken));
+});

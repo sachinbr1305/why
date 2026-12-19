@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -8,6 +8,7 @@ import {
   changePath,
   changeReviewState,
   decisionPath,
+  detectPotentialSecrets,
   findProjectRoot,
   initProject,
   linkedDecisions,
@@ -15,7 +16,9 @@ import {
   listDecisions,
   newDecisionId,
   readChange,
+  readConfig,
   saveNewChange,
+  storeStats,
   writeDecision,
 } from './store.js';
 import { captureClaudeTranscript, captureWhyJsonl } from './transcript.js';
@@ -140,6 +143,16 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
       if (!decision) throw new Error(`decision not found: ${options['decision-id']}`);
     }
     const event = recordTaskEvent(root, taskId, options);
+    const guardrails = readConfig(root).guardrails;
+    if (guardrails.warnOnPotentialSecrets) {
+      const secretHits = detectPotentialSecrets(options.text ?? options.command ?? '');
+      if (secretHits.length) {
+        io.error(`Warning: potential secret pattern(s) detected (${secretHits.join(', ')}); inspect before sharing .why/.`);
+      }
+    }
+    if (typeof options.text === 'string' && options.text.length > guardrails.maxEventTextChars) {
+      io.error(`Warning: event text exceeds guardrails.maxEventTextChars (${guardrails.maxEventTextChars}).`);
+    }
     io.log(`Recorded ${event.type} event for ${taskId}.`);
     return;
   }
@@ -148,6 +161,10 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
     const taskId = args[0];
     if (!taskId || args.length > 1) throw new Error('usage: why finish <T-ID>');
     const change = finishTask(root, taskId);
+    const guardrails = readConfig(root).guardrails;
+    if (change.files.length > guardrails.maxFilesPerCapsule) {
+      io.error(`Warning: capsule touches ${change.files.length} file(s), above guardrails.maxFilesPerCapsule (${guardrails.maxFilesPerCapsule}). Consider splitting large changes.`);
+    }
     io.log(`${change.id} capsule created: ${change.files.length} file(s), patch ${change.capsule.patchSha256}`);
     io.log(`Stage the capsule and include this trailer in the code commit: Why-Change: ${change.id}`);
     io.log(`  git add -- .why/changes/${change.id}.json`);
@@ -177,6 +194,62 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
     const result = capsuleDiff(root, changeId);
     io.log(`Diff for ${changeId} matched against ${result.ref}:`);
     io.log(result.patch.toString('utf8'));
+    return;
+  }
+
+  if (command === 'doctor') {
+    const config = readConfig(root);
+    const stats = storeStats(root);
+    const decisions = listDecisions(root);
+    const changes = listChanges(root);
+    const states = changes.map((change) => changeReviewState(root, change).state);
+    const pending = states.filter((state) => state !== 'reviewed').length;
+    const stale = states.filter((state) => state === 'stale').length;
+    let tasks = [];
+    try {
+      tasks = listTasks(root);
+    } catch {
+      tasks = [];
+    }
+    const activeTasks = tasks.filter((task) => task.status === 'active').length;
+    const abandonedTasks = tasks.filter((task) => task.status === 'abandoned').length;
+    let hookStates = [];
+    try {
+      hookStates = hooksStatus(root);
+    } catch {
+      hookStates = [];
+    }
+    const secretFiles = [];
+    if (config.guardrails.warnOnPotentialSecrets) {
+      for (const decision of decisions) {
+        const hits = detectPotentialSecrets(decision.text);
+        if (hits.length) secretFiles.push(`${path.relative(root, decision.file)} (${hits.join(', ')})`);
+      }
+      for (const change of changes) {
+        const file = changePath(root, change.id);
+        const hits = detectPotentialSecrets(readFileSync(file, 'utf8'));
+        if (hits.length) secretFiles.push(`${path.relative(root, file)} (${hits.join(', ')})`);
+      }
+    }
+    io.log(`why doctor — ${root}`);
+    io.log(`Schema: v${config.schemaVersion} | Store: ${stats.fileCount} file(s), ${formatBytes(stats.totalBytes)}`);
+    io.log(`Records: ${decisions.length} decision(s), ${changes.length} change(s) (${pending} needing review, ${stale} stale)`);
+    io.log(`Worktree tasks: ${activeTasks} active, ${abandonedTasks} abandoned`);
+    io.log(`Guardrails: maxFiles=${config.guardrails.maxFilesPerCapsule}, maxPatch=${formatBytes(config.guardrails.maxPatchBytes)}, maxEventChars=${config.guardrails.maxEventTextChars}, secretScan=${config.guardrails.warnOnPotentialSecrets ? 'on' : 'off'}`);
+    if (config.guardrails.excludePaths.length) {
+      io.log(`Excluded paths: ${config.guardrails.excludePaths.join(', ')}`);
+    }
+    if (hookStates.length) {
+      io.log(`Git hooks: ${hookStates.map((item) => `${item.name}=${item.status}`).join(', ')}`);
+    } else {
+      io.log('Git hooks: unavailable (not a Git repository)');
+    }
+    if (secretFiles.length) {
+      io.error(`Potential secret warning in ${secretFiles.length} record(s) (values not printed):`);
+      for (const item of secretFiles) io.error(`  ${item}`);
+    } else {
+      io.log('Secret scan: no known secret patterns found.');
+    }
     return;
   }
 
@@ -602,6 +675,12 @@ function printChange(io, root, change, { includeDiff = false, format = 'text' } 
   }
 }
 
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
 function parseSinceTimestamp(spec) {
   const rel = String(spec).trim().match(/^(\d+)([mhd])$/i);
   if (rel) {
@@ -673,6 +752,7 @@ Commands:
   why log [--limit N]                           decisions and captured changes
   why recap [--since 24h|7d|<date>]             summarize recent agent activity and attention items
   why status                                    count changes needing review
+  why doctor                                    check store health, guardrails, hooks, and secret patterns
   why show <D-ID|C-ID|git-ref> [--diff] [--format text|md]  inspect a record or commit with net diff
   why blame <file[:line]>                       show captured edits or Git-line provenance
   why review [C-ID]                             list pending or stale changes

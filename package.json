@@ -6,11 +6,35 @@
   "bin": {
     "why": "./bin/why.js"
   },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE",
+    "FORMAT.md"
+  ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "test": "node --test"
+  },
+  "keywords": [
+    "git",
+    "ai-agents",
+    "provenance",
+    "traceability",
+    "code-review",
+    "cli",
+    "adr"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sachinbr1305/why.git"
+  },
+  "homepage": "https://github.com/sachinbr1305/why#readme",
+  "bugs": {
+    "url": "https://github.com/sachinbr1305/why/issues"
   },
   "license": "MIT"
 }

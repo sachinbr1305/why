@@ -152,6 +152,7 @@ These sources support the design choices above; they do not establish that `why`
 | `why log [--limit N]` | Show decisions and captured changes in time order. |
 | `why recap [--since 24h\|7d\|<date>]` | Summarize recent changes, decisions, abandoned tasks, review backlog, and commit audit status. |
 | `why status` | Count changes needing review, including stale acknowledgements. |
+| `why doctor` | Check store health, active guardrails, hooks status, task counts, and potential secret patterns across `.why/` (never prints matched values). |
 | `why show <D-ID\|C-ID\|git-ref> [--diff] [--format text\|md]` | Inspect a decision, change, or Git commit. Pass `--diff` to pair each file's net Git diff with its remarks, and `--format md` for PR-ready Markdown. |
 | `why blame <file[:line]>` | Show captured agent edits for a file, or resolve a single line via `git blame` to its `Why-Change` capsule. |
 | `why review [C-ID]` | List changes awaiting review or re-review. |
@@ -200,6 +201,28 @@ Test events recorded by `why record` are explicitly **reported**, not independen
 
 More trade-offs and follow-up ideas are in [docs/design.md](./docs/design.md).
 
+## Configurable guardrails (any repo, any size)
+
+`why init` writes optional `guardrails` defaults to `.why/config.json`. Existing `schemaVersion: 1` configs without a `guardrails` block continue to work with these same defaults:
+
+```json
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "guardrails": {
+    "maxFilesPerCapsule": 100,
+    "maxPatchBytes": 2097152,
+    "maxEventTextChars": 2000,
+    "excludePaths": ["dist/**", "coverage/**"],
+    "warnOnPotentialSecrets": true
+  }
+}
+```
+
+- `excludePaths` keeps generated files, lockfiles, or unrelated monorepo paths out of capsule cleanliness checks and diff hashes (paths with `..` or absolute paths are ignored).
+- `maxFilesPerCapsule`, `maxPatchBytes`, and `maxEventTextChars` are soft warning thresholds; Git diff execution uses a 64 MiB buffer so large diffs don't crash.
+- `warnOnPotentialSecrets` warns during `why record` and `why doctor` when common token/key patterns appear — it prints pattern names and file paths only, never matched values.
+
 ## Privacy and versioning
 
 - Records are local plain files in `.why/`; there is no server, account, model call, or telemetry.
@@ -230,4 +253,4 @@ npm test
 
 ## License
 
-MIT — see [LICENSE](./LICENSE). Contributions are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) for project rules.
+MIT — see [LICENSE](./LICENSE). Contributions are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md), and [AGENTS.md](./AGENTS.md).

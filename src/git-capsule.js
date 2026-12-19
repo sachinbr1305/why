@@ -2,15 +2,27 @@ import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { changePath, listChanges, saveNewChange } from './store.js';
+import { changePath, listChanges, readConfig, saveNewChange } from './store.js';
 
-const CODE_PATHSPEC = ['.', ':(exclude).why/**'];
+const BASE_CODE_PATHSPEC = ['.', ':(exclude).why/**'];
+const MAX_GIT_BUFFER_BYTES = 64 * 1024 * 1024;
+
+function codePathspec(root) {
+  let excludes = [];
+  try {
+    excludes = readConfig(root).guardrails.excludePaths;
+  } catch {
+    excludes = [];
+  }
+  return [...BASE_CODE_PATHSPEC, ...excludes.map((pattern) => `:(exclude)${pattern}`)];
+}
 
 export function startTask(root, { goal, agent = 'unspecified' }) {
   if (!goal?.trim()) throw new Error('--goal is required');
   const baseCommit = gitText(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
-  const dirty = gitBuffer(root, ['diff', '--binary', 'HEAD', '--', ...CODE_PATHSPEC]);
-  const untracked = gitBuffer(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...CODE_PATHSPEC]);
+  const pathspec = codePathspec(root);
+  const dirty = gitBuffer(root, ['diff', '--binary', 'HEAD', '--', ...pathspec]);
+  const untracked = gitBuffer(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...pathspec]);
   if (dirty.length || untracked.length) {
     throw new Error('start from a clean code worktree; commit or stash existing changes first (existing .why/ records are ignored)');
   }
@@ -70,14 +82,15 @@ export function finishTask(root, id) {
   if (task.status !== 'active') throw new Error(`task ${id} is already finished`);
   const head = gitText(root, ['rev-parse', '--verify', 'HEAD^{commit}']);
   if (head !== task.baseCommit) throw new Error('HEAD moved since `why start`; finish this task before committing or rebasing');
-  const unstaged = gitBuffer(root, ['diff', '--binary', '--', ...CODE_PATHSPEC]);
-  const untracked = gitBuffer(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...CODE_PATHSPEC]);
+  const pathspec = codePathspec(root);
+  const unstaged = gitBuffer(root, ['diff', '--binary', '--', ...pathspec]);
+  const untracked = gitBuffer(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', ...pathspec]);
   if (unstaged.length || untracked.length) {
     throw new Error('stage all intended code changes before `why finish`; unstaged and untracked code is not included');
   }
-  const patch = gitBuffer(root, ['diff', '--cached', '--binary', '--no-ext-diff', task.baseCommit, '--', ...CODE_PATHSPEC]);
+  const patch = gitBuffer(root, ['diff', '--cached', '--binary', '--no-ext-diff', task.baseCommit, '--', ...pathspec]);
   if (!patch.length) throw new Error('no staged code diff found since `why start`');
-  const names = gitBuffer(root, ['diff', '--cached', '--name-only', '-z', task.baseCommit, '--', ...CODE_PATHSPEC])
+  const names = gitBuffer(root, ['diff', '--cached', '--name-only', '-z', task.baseCommit, '--', ...pathspec])
     .toString('utf8').split('\0').filter(Boolean).map((name) => name.split(path.sep).join('/'));
   if (!names.length) throw new Error('the staged diff contains no project files');
 
@@ -177,7 +190,7 @@ export function resolveCommitChanges(root, ref) {
     const change = changesById.get(id) ?? null;
     if (!change) return { id, change: null, status: 'missing' };
     if (!change.capsule) return { id, change, status: 'non-capsule' };
-    const patch = gitBuffer(root, ['show', '--format=', '--binary', '--no-ext-diff', commit, '--', ...CODE_PATHSPEC]);
+    const patch = gitBuffer(root, ['show', '--format=', '--binary', '--no-ext-diff', commit, '--', ...codePathspec(root)]);
     const matches = createHash('sha256').update(patch).digest('hex') === change.capsule.patchSha256;
     return { id, change, status: matches ? 'verified' : 'mismatch' };
   });
@@ -200,7 +213,7 @@ export function auditCommits(root, range) {
       results.push({ commit, subject, status: 'unlinked', changeIds: [], details: [] });
       continue;
     }
-    const patch = gitBuffer(root, ['show', '--format=', '--binary', '--no-ext-diff', commit, '--', ...CODE_PATHSPEC]);
+    const patch = gitBuffer(root, ['show', '--format=', '--binary', '--no-ext-diff', commit, '--', ...codePathspec(root)]);
     const patchHash = createHash('sha256').update(patch).digest('hex');
     const details = changeIds.map((id) => {
       const change = changesById.get(id);
@@ -260,7 +273,7 @@ export function checkCommitMessage(root, msgFile) {
     }
     const change = changesById.get(id);
     if (!change?.capsule) continue;
-    const patch = gitBuffer(root, ['diff', '--cached', '--binary', '--no-ext-diff', change.capsule.baseCommit, '--', ...CODE_PATHSPEC]);
+    const patch = gitBuffer(root, ['diff', '--cached', '--binary', '--no-ext-diff', change.capsule.baseCommit, '--', ...codePathspec(root)]);
     const patchHash = createHash('sha256').update(patch).digest('hex');
     if (patchHash !== change.capsule.patchSha256) {
       warnings.push(`staged code diff does not match capsule ${id} patchSha256`);
@@ -399,10 +412,11 @@ function readTaskEvents(root, id) {
 }
 
 function matchingPatch(root, change, linkedCommits) {
+  const pathspec = codePathspec(root);
   const candidates = [
-    ...linkedCommits.map((commit) => ({ ref: commit, args: ['show', '--format=', '--binary', '--no-ext-diff', commit, '--', ...CODE_PATHSPEC] })),
-    { ref: 'staged changes', args: ['diff', '--cached', '--binary', '--no-ext-diff', change.capsule.baseCommit, '--', ...CODE_PATHSPEC] },
-    { ref: 'HEAD', args: ['diff', '--binary', '--no-ext-diff', change.capsule.baseCommit, 'HEAD', '--', ...CODE_PATHSPEC] },
+    ...linkedCommits.map((commit) => ({ ref: commit, args: ['show', '--format=', '--binary', '--no-ext-diff', commit, '--', ...pathspec] })),
+    { ref: 'staged changes', args: ['diff', '--cached', '--binary', '--no-ext-diff', change.capsule.baseCommit, '--', ...pathspec] },
+    { ref: 'HEAD', args: ['diff', '--binary', '--no-ext-diff', change.capsule.baseCommit, 'HEAD', '--', ...pathspec] },
   ];
   for (const candidate of candidates) {
     try {
@@ -424,7 +438,7 @@ function taskDirectory(root, id) {
 
 function gitBuffer(root, args) {
   try {
-    return execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync('git', args, { cwd: root, maxBuffer: MAX_GIT_BUFFER_BYTES, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     const details = error.stderr?.toString().trim();
     const wrapped = new Error(`Git command failed${details ? `: ${details}` : ''}`);

@@ -62,6 +62,8 @@ Git task capsules start at a clean base commit. They finish only when all intend
 
 Path checks are lexical and symlink-aware for existing path components. This is a conservative safety guard, not a filesystem sandbox or a defense against every filesystem race.
 
-## Compatibility
+## Compatibility and guardrails
 
 `.why/config.json` and change records have `schemaVersion: 1`. An incompatible change must increment the schema version and provide a migration or a clear refusal to open unsupported records. Do not silently rewrite old records.
+
+`.why/config.json` accepts an optional `guardrails` object (`maxFilesPerCapsule`, `maxPatchBytes`, `maxEventTextChars`, `excludePaths`, `warnOnPotentialSecrets`). Missing keys fall back to safe defaults so older `schemaVersion: 1` stores remain fully compatible. `excludePaths` entries must be relative and cannot contain `..`.
