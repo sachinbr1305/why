@@ -235,4 +235,194 @@ test('creates a Git-bound capsule from staged code and verifies it after commit'
   execFileSync('git', ['checkout', '--quiet', capsuleBranch], { cwd: root });
   execFileSync('git', ['rebase', '--quiet', 'upstream'], { cwd: root });
   assert.equal(verifyCapsule(root, changeId).matches, true);
+
+  const headShown = captureOutput();
+  await main(['show', 'HEAD'], headShown.io, root);
+  assert.match(headShown.output.join('\n'), new RegExp(`Why-Change: ${changeId} \\[verified\\]`));
+  assert.match(headShown.output.join('\n'), /Bound service retries/);
+
+  const audit = captureOutput();
+  await main(['audit', '--strict'], audit.io, root);
+  assert.match(audit.output.join('\n'), /\[verified\]/);
+  assert.match(audit.output.join('\n'), /\[no capsule\]/);
+  assert.match(audit.output.join('\n'), /1 verified, 0 mismatch\(es\), 0 missing/);
+});
+
+test('audits mismatched and missing capsule trailers strictly', async (context) => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+  } catch {
+    context.skip('Git is not installed');
+    return;
+  }
+  const root = project();
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: root });
+  execFileSync('git', ['config', 'user.name', 'Why Test'], { cwd: root });
+  execFileSync('git', ['config', 'user.email', 'why-test@example.invalid'], { cwd: root });
+  writeFileSync(path.join(root, 'app.js'), 'export const a = 1;\n');
+  execFileSync('git', ['add', 'app.js'], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', 'base'], { cwd: root });
+  await main(['init', root], captureOutput().io);
+
+  const start = captureOutput();
+  await main(['start', '--goal', 'Update app'], start.io, root);
+  const taskId = start.output[0].split(' ')[0];
+  writeFileSync(path.join(root, 'app.js'), 'export const a = 2;\n');
+  execFileSync('git', ['add', 'app.js'], { cwd: root });
+  const finish = captureOutput();
+  await main(['finish', taskId], finish.io, root);
+  const changeId = finish.output[0].split(' ')[0];
+
+  // Modify code after finish so the committed diff drifts from the capsule hash.
+  writeFileSync(path.join(root, 'app.js'), 'export const a = 999;\n');
+  execFileSync('git', ['add', 'app.js', `.why/changes/${changeId}.json`], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', `Drifted change\n\nWhy-Change: ${changeId}`], { cwd: root });
+
+  writeFileSync(path.join(root, 'app.js'), 'export const a = 1000;\n');
+  execFileSync('git', ['add', 'app.js'], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', 'Missing ref\n\nWhy-Change: C-20260101T000000000-000000'], { cwd: root });
+
+  const audit = captureOutput();
+  await main(['audit'], audit.io, root);
+  assert.match(audit.output.join('\n'), /\[mismatch\]/);
+  assert.match(audit.output.join('\n'), /\[missing capsule\]/);
+  assert.match(audit.output.join('\n'), /0 verified, 1 mismatch\(es\), 1 missing, 1 unlinked/);
+  await assert.rejects(main(['audit', '--strict'], captureOutput().io, root), /audit failed/);
+});
+
+test('installs non-blocking Git hooks without overwriting custom hooks and prepares trailers', async (context) => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+  } catch {
+    context.skip('Git is not installed');
+    return;
+  }
+  const root = project();
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: root });
+  execFileSync('git', ['config', 'user.name', 'Why Test'], { cwd: root });
+  execFileSync('git', ['config', 'user.email', 'why-test@example.invalid'], { cwd: root });
+  writeFileSync(path.join(root, 'index.js'), 'export const ok = true;\n');
+  execFileSync('git', ['add', 'index.js'], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', 'base'], { cwd: root });
+  await main(['init', root], captureOutput().io);
+
+  // Place a custom commit-msg hook to confirm install never overwrites it.
+  const hooksDir = path.join(root, '.git', 'hooks');
+  mkdirSync(hooksDir, { recursive: true });
+  writeFileSync(path.join(hooksDir, 'commit-msg'), '#!/bin/sh\n# custom user hook\n');
+
+  const install = captureOutput();
+  await main(['hooks', 'install'], install.io, root);
+  assert.match(install.output.join('\n'), /prepare-commit-msg: installed/);
+  assert.match(install.output.join('\n'), /commit-msg: skipped-custom/);
+  assert.match(readFileSync(path.join(hooksDir, 'commit-msg'), 'utf8'), /custom user hook/);
+
+  const status = captureOutput();
+  await main(['hooks', 'status'], status.io, root);
+  assert.match(status.output.join('\n'), /prepare-commit-msg: installed/);
+  assert.match(status.output.join('\n'), /commit-msg: custom/);
+
+  const start = captureOutput();
+  await main(['start', '--goal', 'Toggle ok'], start.io, root);
+  const taskId = start.output[0].split(' ')[0];
+  writeFileSync(path.join(root, 'index.js'), 'export const ok = false;\n');
+  execFileSync('git', ['add', 'index.js'], { cwd: root });
+  const finish = captureOutput();
+  await main(['finish', taskId], finish.io, root);
+  const changeId = finish.output[0].split(' ')[0];
+  execFileSync('git', ['add', '--', `.why/changes/${changeId}.json`], { cwd: root });
+
+  const msgFile = path.join(root, 'COMMIT_EDITMSG');
+  writeFileSync(msgFile, 'Toggle ok flag\n');
+  const warnMissing = captureOutput();
+  await main(['hook', 'commit-msg', msgFile], warnMissing.io, root);
+  assert.match(warnMissing.output.join('\n'), /missing a "Why-Change:/);
+
+  const prepared = captureOutput();
+  await main(['hook', 'prepare-commit-msg', msgFile], prepared.io, root);
+  assert.match(prepared.output.join('\n'), new RegExp(`Why-Change: ${changeId}`));
+  assert.match(readFileSync(msgFile, 'utf8'), new RegExp(`Why-Change: ${changeId}`));
+
+  // Calling prepare-commit-msg again should be idempotent.
+  const preparedAgain = captureOutput();
+  await main(['hook', 'prepare-commit-msg', msgFile], preparedAgain.io, root);
+  assert.equal(preparedAgain.output.length, 0);
+
+  const noWarn = captureOutput();
+  await main(['hook', 'commit-msg', msgFile], noWarn.io, root);
+  assert.equal(noWarn.output.length, 0);
+});
+
+test('supports PR-style show --diff (text and md), line-level blame, and recap', async (context) => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+  } catch {
+    context.skip('Git is not installed');
+    return;
+  }
+  const root = project();
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
+  execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: root });
+  execFileSync('git', ['config', 'user.name', 'Why Test'], { cwd: root });
+  execFileSync('git', ['config', 'user.email', 'why-test@example.invalid'], { cwd: root });
+  mkdirSync(path.join(root, 'src'));
+  writeFileSync(path.join(root, 'src', 'retry.js'), 'export const attempts = 1;\n');
+  execFileSync('git', ['add', 'src/retry.js'], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', 'base'], { cwd: root });
+  await main(['init', root], captureOutput().io);
+
+  const decisionOut = captureOutput();
+  await main(['decision', 'add', '--title', 'Cap retries at 3', '--decision', 'Use 3 attempts max.'], decisionOut.io, root);
+  const decisionId = decisionOut.output[0].split(' ')[0];
+
+  const abandonedOut = captureOutput();
+  await main(['start', '--goal', 'Abandoned experiment'], abandonedOut.io, root);
+  const abandonedTaskId = abandonedOut.output[0].split(' ')[0];
+  await main(['abandon', abandonedTaskId, '--reason', 'Superseded by simpler design'], captureOutput().io, root);
+
+  const startOut = captureOutput();
+  await main(['start', '--goal', 'Cap retry attempts', '--agent', 'test-agent'], startOut.io, root);
+  const taskId = startOut.output[0].split(' ')[0];
+  await main(['record', taskId, '--type', 'edit', '--path', 'src/retry.js', '--tool', 'Edit', '--step', 'step-1', '--text', 'Raised cap from 1 to 3.'], captureOutput().io, root);
+  await main(['record', taskId, '--type', 'test', '--command', 'node --test', '--exit-code', '0', '--scope', 'unit'], captureOutput().io, root);
+  writeFileSync(path.join(root, 'src', 'retry.js'), 'export const attempts = 3;\n');
+  execFileSync('git', ['add', 'src/retry.js'], { cwd: root });
+
+  const finishOut = captureOutput();
+  await main(['finish', taskId], finishOut.io, root);
+  const changeId = finishOut.output[0].split(' ')[0];
+  await main(['link', decisionId, changeId], captureOutput().io, root);
+
+  execFileSync('git', ['add', '--', '.why/decisions/', `.why/changes/${changeId}.json`, `.why/links/${changeId}/`], { cwd: root });
+  execFileSync('git', ['commit', '--quiet', '-m', `Cap retries\n\nWhy-Change: ${changeId}`], { cwd: root });
+
+  const showDiffText = captureOutput();
+  await main(['show', changeId, '--diff'], showDiffText.io, root);
+  assert.match(showDiffText.output.join('\n'), /Raised cap from 1 to 3\./);
+  assert.match(showDiffText.output.join('\n'), /diff --git a\/src\/retry\.js b\/src\/retry\.js/);
+  assert.match(showDiffText.output.join('\n'), /\+export const attempts = 3;/);
+
+  const showDiffMd = captureOutput();
+  await main(['show', 'HEAD', '--diff', '--format', 'md'], showDiffMd.io, root);
+  assert.match(showDiffMd.output.join('\n'), /### Commit `/);
+  assert.match(showDiffMd.output.join('\n'), /```diff/);
+  assert.match(showDiffMd.output.join('\n'), new RegExp(decisionId));
+
+  const blameOut = captureOutput();
+  await main(['blame', 'src/retry.js:1'], blameOut.io, root);
+  assert.match(blameOut.output.join('\n'), /src\/retry\.js:1/);
+  assert.match(blameOut.output.join('\n'), /export const attempts = 3;/);
+  assert.match(blameOut.output.join('\n'), new RegExp(`Why-Change: ${changeId} \\[verified\\]`));
+  assert.match(blameOut.output.join('\n'), new RegExp(`Decisions: ${decisionId}`));
+
+  const recapOut = captureOutput();
+  await main(['recap', '--since', '24h'], recapOut.io, root);
+  assert.match(recapOut.output.join('\n'), /Changes captured in window: 1/);
+  assert.match(recapOut.output.join('\n'), /Decisions recorded in window: 1/);
+  assert.match(recapOut.output.join('\n'), /Abandoned tasks in window: 1/);
+  assert.match(recapOut.output.join('\n'), /Superseded by simpler design/);
+  assert.match(recapOut.output.join('\n'), /1 change\(s\) awaiting review/);
+  assert.match(recapOut.output.join('\n'), /1 verified recent commit\(s\)/);
 });

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   STORE_DIR,
   appendLinkEvent,
@@ -18,7 +19,24 @@ import {
   writeDecision,
 } from './store.js';
 import { captureClaudeTranscript, captureWhyJsonl } from './transcript.js';
-import { abandonTask, capsuleDiff, commitsForChange, finishTask, recordTaskEvent, startTask, verifyCapsule } from './git-capsule.js';
+import {
+  abandonTask,
+  auditCommits,
+  blameLine,
+  capsuleDiff,
+  checkCommitMessage,
+  commitsForChange,
+  finishTask,
+  hooksStatus,
+  installHooks,
+  listTasks,
+  prepareCommitMessage,
+  recordTaskEvent,
+  resolveCommitChanges,
+  splitPatchByFile,
+  startTask,
+  verifyCapsule,
+} from './git-capsule.js';
 
 export async function main(argv, io = console, workingDirectory = process.cwd()) {
   io = terminalSafeIo(io);
@@ -193,18 +211,187 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
     return;
   }
 
+  if (command === 'audit') {
+    let range = null;
+    const optionArgs = [];
+    for (const arg of args) {
+      if (!arg.startsWith('--') && range === null) range = arg;
+      else optionArgs.push(arg);
+    }
+    const strict = optionArgs.includes('--strict');
+    const unknown = optionArgs.filter((arg) => arg !== '--strict');
+    if (unknown.length) throw new Error(`unexpected argument: ${unknown[0]}`);
+    const results = auditCommits(root, range);
+    if (!results.length) {
+      io.log('No commits found in range.');
+      return;
+    }
+    let verified = 0;
+    let mismatches = 0;
+    let missing = 0;
+    let unlinked = 0;
+    for (const entry of results) {
+      const short = entry.commit.slice(0, 7);
+      if (entry.status === 'unlinked') {
+        unlinked++;
+        io.log(`${short}  [no capsule]       ${entry.subject}`);
+      } else if (entry.status === 'verified') {
+        verified++;
+        io.log(`${short}  [verified]         ${entry.subject} (${entry.changeIds.join(', ')})`);
+      } else if (entry.status === 'mismatch') {
+        mismatches++;
+        io.log(`${short}  [mismatch]         ${entry.subject} (${entry.details.map((item) => `${item.id}:${item.status}`).join(', ')})`);
+      } else if (entry.status === 'missing') {
+        missing++;
+        io.log(`${short}  [missing capsule]  ${entry.subject} (${entry.changeIds.join(', ')})`);
+      } else {
+        io.log(`${short}  [non-capsule]      ${entry.subject} (${entry.changeIds.join(', ')})`);
+      }
+    }
+    io.log(`Audit summary: ${verified} verified, ${mismatches} mismatch(es), ${missing} missing, ${unlinked} unlinked.`);
+    if (strict && (mismatches || missing)) {
+      throw new Error(`audit failed: ${mismatches} mismatch(es), ${missing} missing capsule(s)`);
+    }
+    return;
+  }
+
+  if (command === 'hooks') {
+    const action = args[0] ?? 'status';
+    if (action === 'install') {
+      const cliEntry = fileURLToPath(new URL('../bin/why.js', import.meta.url));
+      const results = installHooks(root, cliEntry);
+      for (const result of results) {
+        io.log(`${result.name}: ${result.status} (${result.file})`);
+      }
+      return;
+    }
+    if (action === 'status') {
+      for (const item of hooksStatus(root)) {
+        io.log(`${item.name}: ${item.status} (${item.file})`);
+      }
+      return;
+    }
+    throw new Error('usage: why hooks [install|status]');
+  }
+
+  if (command === 'hook') {
+    const [hookName, msgFile] = args;
+    if (!msgFile || !['prepare-commit-msg', 'commit-msg'].includes(hookName)) {
+      throw new Error('usage: why hook prepare-commit-msg|commit-msg <commit-msg-file>');
+    }
+    if (hookName === 'prepare-commit-msg') {
+      const result = prepareCommitMessage(root, msgFile);
+      if (result.added.length) {
+        io.log(`Added trailer(s): ${result.added.map((id) => `Why-Change: ${id}`).join(', ')}`);
+      }
+      return;
+    }
+    const warnings = checkCommitMessage(root, msgFile);
+    for (const warning of warnings) io.error(`why warning: ${warning}`);
+    return;
+  }
+
+  if (command === 'recap') {
+    const options = parseOptions(args);
+    const sinceSpec = options.since ?? '24h';
+    const sinceMs = parseSinceTimestamp(sinceSpec);
+    const sinceIso = new Date(sinceMs).toISOString();
+    const decisions = listDecisions(root).filter((item) => Date.parse(item.date) >= sinceMs);
+    const changes = listChanges(root).map((change) => ({ change, review: changeReviewState(root, change) }));
+    const recentChanges = changes.filter(({ change }) => Date.parse(change.capturedAt) >= sinceMs);
+    const needsReview = changes.filter(({ review }) => review.state !== 'reviewed');
+    const stale = needsReview.filter(({ review }) => review.state === 'stale');
+    let tasks = [];
+    try {
+      tasks = listTasks(root);
+    } catch {
+      tasks = [];
+    }
+    const abandoned = tasks.filter((task) => task.status === 'abandoned' && Date.parse(task.abandonedAt ?? task.createdAt) >= sinceMs);
+    const active = tasks.filter((task) => task.status === 'active');
+
+    let auditEntries = [];
+    try {
+      auditEntries = auditCommits(root, null);
+    } catch {
+      auditEntries = [];
+    }
+    const auditIssues = auditEntries.filter((item) => item.status === 'mismatch' || item.status === 'missing');
+    const auditVerified = auditEntries.filter((item) => item.status === 'verified');
+
+    io.log(`Recap since ${sinceIso.slice(0, 19).replace('T', ' ')}Z (${sinceSpec})`);
+    io.log(`\nChanges captured in window: ${recentChanges.length}`);
+    for (const { change, review } of recentChanges) {
+      io.log(`  ${change.id}  ${change.label ?? 'Agent session'} — ${change.files.length} file(s) [${stateLabel(review.state)}]`);
+    }
+    io.log(`\nDecisions recorded in window: ${decisions.length}`);
+    for (const decision of decisions) {
+      io.log(`  ${decision.id}  ${decision.title} [${decision.status}]`);
+    }
+    if (abandoned.length) {
+      io.log(`\nAbandoned tasks in window: ${abandoned.length}`);
+      for (const task of abandoned) {
+        io.log(`  ${task.id}  ${task.goal} — ${task.abandonReason ?? 'no reason recorded'}`);
+      }
+    }
+    if (active.length) {
+      io.log(`\nActive task(s): ${active.length}`);
+      for (const task of active) io.log(`  ${task.id}  ${task.goal}`);
+    }
+    io.log(`\nAttention needed: ${needsReview.length} change(s) awaiting review (${stale.length} stale), ${auditIssues.length} commit audit issue(s), ${auditVerified.length} verified recent commit(s).`);
+    for (const { change, review } of needsReview) {
+      io.log(`  review: why show ${change.id} --diff  [${stateLabel(review.state)}]`);
+    }
+    for (const issue of auditIssues) {
+      io.log(`  audit:  ${issue.commit.slice(0, 7)} [${issue.status}] ${issue.subject} (${issue.changeIds.join(', ')})`);
+    }
+    return;
+  }
+
   if (command === 'show') {
     const id = args[0];
-    if (!id) throw new Error('usage: why show <D-ID|C-ID>');
-    const decision = listDecisions(root).find((item) => item.id === id);
-    if (decision) {
+    if (!id) throw new Error('usage: why show <D-ID|C-ID|git-ref> [--diff] [--format text|md]');
+    const rest = args.slice(1);
+    const includeDiff = rest.includes('--diff');
+    const filtered = rest.filter((arg) => arg !== '--diff');
+    const options = parseOptions(filtered);
+    const format = options.format ?? 'text';
+    if (!['text', 'md'].includes(format)) throw new Error('--format must be text or md');
+    if (/^D-[A-Za-z0-9-]+$/.test(id)) {
+      const decision = listDecisions(root).find((item) => item.id === id);
+      if (!decision) throw new Error(`record not found: ${id}`);
       io.log(decision.text);
       return;
     }
-    const file = changePath(root, id);
-    if (!existsSync(file)) throw new Error(`record not found: ${id}`);
-    const change = readChange(file);
-    printChange(io, root, change);
+    if (/^C-[A-Za-z0-9-]+$/.test(id)) {
+      const file = changePath(root, id);
+      if (!existsSync(file)) throw new Error(`record not found: ${id}`);
+      const change = readChange(file);
+      printChange(io, root, change, { includeDiff, format });
+      return;
+    }
+    let resolved;
+    try {
+      resolved = resolveCommitChanges(root, id);
+    } catch {
+      throw new Error(`record not found: ${id}`);
+    }
+    if (format === 'md') {
+      io.log(`### Commit \`${resolved.commit.slice(0, 7)}\` — ${resolved.subject}`);
+    } else {
+      io.log(`Commit ${resolved.commit.slice(0, 7)} — ${resolved.subject}`);
+    }
+    if (!resolved.entries.length) {
+      io.log('No Why-Change trailer found on this commit.');
+      return;
+    }
+    for (const entry of resolved.entries) {
+      io.log(format === 'md'
+        ? `\n**Trailer:** \`Why-Change: ${entry.id}\` (${entry.status})`
+        : `\nTrailer: Why-Change: ${entry.id} [${entry.status}]`);
+      if (entry.change) printChange(io, root, entry.change, { includeDiff, format });
+      else io.log(`Capsule ${entry.id} was not found in .why/changes/.`);
+    }
     return;
   }
 
@@ -236,7 +423,29 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
 
   if (command === 'blame') {
     const requestedPath = args[0];
-    if (!requestedPath) throw new Error('usage: why blame <file>');
+    if (!requestedPath) throw new Error('usage: why blame <file[:line]>');
+    const lineMatch = requestedPath.match(/^(.*):(\d+)$/);
+    if (lineMatch && lineMatch[1]) {
+      const normalized = normalizeProjectPath(root, lineMatch[1]);
+      const result = blameLine(root, normalized, Number(lineMatch[2]));
+      io.log(`${normalized}:${result.line}  ${result.uncommitted ? '(uncommitted)' : result.commit.slice(0, 7)}  ${result.author} — ${result.summary}`);
+      io.log(`  Line: ${result.content}`);
+      if (result.uncommitted) return;
+      if (!result.entries.length) {
+        io.log('  No Why-Change trailer found on this commit.');
+        return;
+      }
+      for (const entry of result.entries) {
+        io.log(`  Why-Change: ${entry.id} [${entry.status}]`);
+        if (entry.change) {
+          io.log(`    Goal: ${entry.change.label ?? 'Agent session'}`);
+          const links = linkedDecisions(root, entry.id);
+          if (links.length) io.log(`    Decisions: ${links.join(', ')}`);
+          io.log(`    Inspect: why show ${entry.id} --diff`);
+        }
+      }
+      return;
+    }
     const normalized = normalizeProjectPath(root, requestedPath);
     const matches = listChanges(root).flatMap((change) =>
       change.files.filter((file) => pathKey(file.path) === pathKey(normalized)).map((file) => ({ change, file })),
@@ -297,8 +506,66 @@ async function reviewCommand(root, args, io) {
   }
 }
 
-function printChange(io, root, change) {
+function printChange(io, root, change, { includeDiff = false, format = 'text' } = {}) {
   const review = changeReviewState(root, change);
+  const links = linkedDecisions(root, change.id);
+  const commits = commitsForChange(root, change.id);
+  let diffByFile = new Map();
+  let diffWarning = null;
+  let diffRef = null;
+  if (includeDiff && change.capsule) {
+    try {
+      const match = capsuleDiff(root, change.id, commits);
+      diffRef = match.ref;
+      diffByFile = splitPatchByFile(match.patch.toString('utf8'));
+    } catch (error) {
+      diffWarning = error.message;
+    }
+  }
+
+  if (format === 'md') {
+    io.log(`## ${change.id} — ${change.label ?? 'Agent session'}`);
+    io.log(`- **Agent:** ${change.agent ?? 'unknown agent'} | **Review:** ${stateLabel(review.state)} | **Captured:** ${change.capturedAt}`);
+    if (change.capsule) {
+      io.log(`- **Goal:** ${change.capsule.goal}`);
+      io.log(`- **Patch SHA-256:** \`${change.capsule.patchSha256}\`${diffRef ? ` (matched \`${diffRef}\`)` : ''}`);
+      if (links.length) io.log(`- **Linked decisions:** ${links.map((d) => `\`${d}\``).join(', ')}`);
+      if (commits.length) io.log(`- **Git commits:** ${commits.map((c) => `\`${c.slice(0, 7)}\``).join(', ')}`);
+      for (const test of change.capsule.tests) {
+        io.log(`- **Test reported:** \`${test.command}\` (exit ${test.exitCode}, scope: ${test.scope ?? 'unknown'})`);
+      }
+    } else if (links.length) {
+      io.log(`- **Linked decisions:** ${links.map((d) => `\`${d}\``).join(', ')}`);
+    }
+    if (review.staleFiles.length) io.log(`- **Stale files:** ${review.staleFiles.map((f) => `\`${f}\``).join(', ')}`);
+    if (change.requests.length) {
+      io.log('\n### Requests');
+      for (const request of change.requests) io.log(`- ${request}`);
+    }
+    if (diffWarning) io.log(`\n> Diff unavailable: ${diffWarning}`);
+    for (const file of change.files) {
+      io.log(`\n### \`${file.path}\``);
+      for (const edit of file.edits) {
+        if (edit.agentRemark) io.log(`- **Remark (${edit.tool} · \`${edit.sourceStep}\`):** ${edit.agentRemark}`);
+      }
+      const fileDiff = diffByFile.get(file.path);
+      if (fileDiff) {
+        io.log('\n```diff');
+        io.log(fileDiff);
+        io.log('```');
+      } else if (!includeDiff) {
+        for (const edit of file.edits) {
+          for (const hunk of edit.hunks) {
+            io.log(`\`\`\`diff\n@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`);
+            for (const line of hunk.lines) io.log(line);
+            io.log('```');
+          }
+        }
+      }
+    }
+    return;
+  }
+
   io.log(`${change.id} — ${change.label ?? 'Agent session'} (${change.agent ?? 'unknown agent'})`);
   io.log(`Captured: ${change.capturedAt} | Session: ${change.sessionId} | Review: ${stateLabel(review.state)}`);
   if (review.reviewedAt) io.log(`Acknowledged: ${review.reviewedAt}`);
@@ -306,7 +573,7 @@ function printChange(io, root, change) {
   if (change.capsule) {
     io.log(`\nGoal: ${change.capsule.goal}`);
     io.log(`Base commit: ${change.capsule.baseCommit}`);
-    io.log(`Staged code-diff SHA-256: ${change.capsule.patchSha256}`);
+    io.log(`Staged code-diff SHA-256: ${change.capsule.patchSha256}${diffRef ? ` (matched ${diffRef})` : ''}`);
     if (change.capsule.decisions.length) io.log(`Decision evidence: ${change.capsule.decisions.join(', ')}`);
     for (const test of change.capsule.tests) {
       io.log(`Test reported: ${test.command} (exit ${test.exitCode}, scope: ${test.scope ?? 'unknown'})`);
@@ -315,21 +582,37 @@ function printChange(io, root, change) {
     io.log(`View diff: why diff ${change.id}`);
   }
   for (const request of change.requests) io.log(`\nRequest: ${request}`);
-  const links = linkedDecisions(root, change.id);
   if (links.length) io.log(`\nLinked decisions: ${links.join(', ')}`);
-  const commits = commitsForChange(root, change.id);
   if (commits.length) io.log(`Git commits: ${commits.join(', ')}`);
+  if (diffWarning) io.log(`\nDiff unavailable: ${diffWarning}`);
   for (const file of change.files) {
     io.log(`\n## ${file.path}`);
     for (const edit of file.edits) {
       io.log(`${edit.tool} ${edit.sourceStep} (+${edit.added} −${edit.removed})`);
       if (edit.agentRemark) io.log(`Agent remark: ${edit.agentRemark}`);
-      for (const hunk of edit.hunks) {
-        io.log(`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`);
-        for (const line of hunk.lines) io.log(line);
+      if (!includeDiff) {
+        for (const hunk of edit.hunks) {
+          io.log(`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`);
+          for (const line of hunk.lines) io.log(line);
+        }
       }
     }
+    const fileDiff = diffByFile.get(file.path);
+    if (fileDiff) io.log(fileDiff);
   }
+}
+
+function parseSinceTimestamp(spec) {
+  const rel = String(spec).trim().match(/^(\d+)([mhd])$/i);
+  if (rel) {
+    const amount = Number(rel[1]);
+    const unit = rel[2].toLowerCase();
+    const factor = unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : 86_400_000;
+    return Date.now() - amount * factor;
+  }
+  const parsed = Date.parse(spec);
+  if (Number.isNaN(parsed)) throw new Error(`invalid --since value: ${spec} (use e.g. 24h, 7d, or an ISO-8601 date)`);
+  return parsed;
 }
 
 function normalizeProjectPath(root, requestedPath) {
@@ -388,13 +671,16 @@ Commands:
   why decision add --title "..." [--context "..."] [--decision "..."] [--rationale "..."]
   why capture <transcript.jsonl> [--format claude-code|why-jsonl] [--label "..."]
   why log [--limit N]                           decisions and captured changes
+  why recap [--since 24h|7d|<date>]             summarize recent agent activity and attention items
   why status                                    count changes needing review
-  why show <D-ID|C-ID>                          inspect a record and its evidence
-  why blame <file>                              show captured edits for a file
+  why show <D-ID|C-ID|git-ref> [--diff] [--format text|md]  inspect a record or commit with net diff
+  why blame <file[:line]>                       show captured edits or Git-line provenance
   why review [C-ID]                             list pending or stale changes
   why review mark <C-ID>                        acknowledge the current file snapshots
   why verify <C-ID>                             verify the current/linked Git diff hash
-  why diff <C-ID>                                show the matching Git diff
+  why diff <C-ID>                               show the matching Git diff
+  why audit [rev-range] [--strict]              verify Why-Change trailers across Git commits
+  why hooks [install|status]                    manage non-blocking Git trailer hooks
   why link <D-ID> <C-ID>                        link a design decision to a change
   why unlink <D-ID> <C-ID>                      remove a decision link (recorded as an event)
 

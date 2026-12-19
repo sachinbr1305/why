@@ -54,6 +54,5 @@ Full transcripts and source snapshots would enlarge the repository and expose mo
 
 1. Build opt-in adapters that call `why record` at agent request/edit/test boundaries.
 2. Distinguish tool-observed test results from agent-reported results.
-3. Add a non-blocking Git hook that warns when a capsule commit lacks its trailer or a task's diff cannot be verified.
-4. Add incremental event IDs for long-running tasks.
-5. Add team retention/redaction controls only after the local format is proven.
+3. Add incremental event IDs for long-running tasks.
+4. Add team retention/redaction controls only after the local format is proven.

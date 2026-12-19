@@ -148,12 +148,15 @@ These sources support the design choices above; they do not establish that `why`
 | `why decision add --title "..." [--context "..."] [--decision "..."] [--rationale "..."]` | Record a design decision. Optional fields: `--alternatives`, `--consequences`, and `--status proposed\|accepted\|rejected\|superseded`. |
 | `why capture <file.jsonl> [--format claude-code\|why-jsonl] [--label "..."] [--session-id ID]` | Import supported Claude Code evidence or agent-neutral `why-jsonl` events. |
 | `why log [--limit N]` | Show decisions and captured changes in time order. |
+| `why recap [--since 24h\|7d\|<date>]` | Summarize recent changes, decisions, abandoned tasks, review backlog, and commit audit status. |
 | `why status` | Count changes needing review, including stale acknowledgements. |
-| `why show <D-ID\|C-ID>` | Inspect a decision or a captured change and its evidence. |
-| `why blame <file>` | Show captured agent edits for a project-relative file. |
+| `why show <D-ID\|C-ID\|git-ref> [--diff] [--format text\|md]` | Inspect a decision, change, or Git commit. Pass `--diff` to pair each file's net Git diff with its remarks, and `--format md` for PR-ready Markdown. |
+| `why blame <file[:line]>` | Show captured agent edits for a file, or resolve a single line via `git blame` to its `Why-Change` capsule. |
 | `why review [C-ID]` | List changes awaiting review or re-review. |
 | `why review mark <C-ID>` | Acknowledge the current snapshots of a change's files. |
 | `why verify <C-ID>` / `why diff <C-ID>` | Verify or display the staged/committed Git diff against the capsule hash. |
+| `why audit [rev-range] [--strict]` | Scan Git commits for `Why-Change` trailers and verify each linked capsule hash. |
+| `why hooks [install\|status]` | Install or inspect non-blocking Git hooks that add and check `Why-Change` trailers. |
 | `why link <D-ID> <C-ID>` / `why unlink <D-ID> <C-ID>` | Add or remove a decision link without rewriting captured evidence. |
 
 Quote values that contain spaces. A decision field omitted on the command line is marked “Not recorded”; it is never generated.
@@ -176,7 +179,7 @@ For agents other than Claude Code, produce one JSON object per line and import i
 
 The Claude Code adapter supports `Edit`, `MultiEdit`, and `Write` results with `toolUseResult.structuredPatch`. It does not capture shell edits, deletes, renames, or every agent tool; compare with `git status` and `git diff`. Other agents can use the JSONL format, but no adapters are bundled yet.
 
-Test events recorded by `why record` are explicitly **reported**, not independently executed or verified. The current CLI has no automatic agent hooks, user identity, authorization, signatures, or policy enforcement.
+Test events recorded by `why record` are explicitly **reported**, not independently executed or verified. The current CLI has no automatic agent-tool hooks, user identity, authorization, signatures, or policy enforcement. Git hooks installed by `why hooks install` are opt-in and non-blocking; they add missing `Why-Change` trailers for staged capsules and warn on mismatches without overwriting custom user hooks.
 
 ## When things can go wrong
 
