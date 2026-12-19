@@ -261,6 +261,70 @@ export async function main(argv, io = console, workingDirectory = process.cwd())
     return;
   }
 
+  if (command === 'search') {
+    const query = args[0];
+    if (!query || query.startsWith('--')) throw new Error('usage: why search <query> [--limit N]');
+    const options = parseOptions(args.slice(1));
+    const limit = options.limit === undefined ? 20 : Number(options.limit);
+    if (!Number.isInteger(limit) || limit < 1) throw new Error('--limit must be a positive integer');
+    const needle = query.toLowerCase();
+    const hits = [];
+
+    for (const decision of listDecisions(root)) {
+      const haystack = `${decision.id}\n${decision.title}\n${decision.text}`;
+      if (haystack.toLowerCase().includes(needle)) {
+        hits.push({
+          kind: 'decision',
+          date: decision.date,
+          id: decision.id,
+          header: `${decision.id}  [decision · ${decision.status}]  ${decision.title}`,
+          snippet: matchingLine(decision.text, needle) ?? decision.title,
+        });
+      }
+    }
+
+    for (const change of listChanges(root)) {
+      const fields = [
+        change.id,
+        change.label ?? '',
+        change.capsule?.goal ?? '',
+        ...change.requests,
+        ...change.files.flatMap((file) => [
+          file.path,
+          ...file.edits.flatMap((edit) => [edit.request ?? '', edit.agentRemark ?? '']),
+        ]),
+        ...(change.capsule?.tests ?? []).map((test) => `${test.command} ${test.scope ?? ''}`),
+      ].filter(Boolean);
+      const matched = fields.find((field) => field.toLowerCase().includes(needle));
+      if (matched) {
+        const state = changeReviewState(root, change).state;
+        const commits = commitsForChange(root, change.id);
+        hits.push({
+          kind: 'change',
+          date: change.capturedAt,
+          id: change.id,
+          header: `${change.id}  [change · ${stateLabel(state)}]  ${change.label ?? 'Agent session'}${commits.length ? ` · ${commits[0].slice(0, 7)}` : ''}`,
+          snippet: matchingLine(matched, needle) ?? matched.slice(0, 140),
+        });
+      }
+    }
+
+    hits.sort((a, b) => b.date.localeCompare(a.date));
+    const shown = hits.slice(0, limit);
+    if (!shown.length) {
+      io.log(`No decisions or change records matching "${query}".`);
+      return;
+    }
+    for (const hit of shown) {
+      io.log(hit.header);
+      if (hit.snippet) io.log(`  ${hit.snippet}`);
+    }
+    if (hits.length > shown.length) {
+      io.log(`Showing ${shown.length} of ${hits.length} match(es); pass --limit ${hits.length} to see all.`);
+    }
+    return;
+  }
+
   if (command === 'log') {
     const options = parseOptions(args);
     const limit = options.limit === undefined ? Infinity : Number(options.limit);
@@ -675,6 +739,16 @@ function printChange(io, root, change, { includeDiff = false, format = 'text' } 
   }
 }
 
+function matchingLine(text, needle) {
+  for (const line of String(text).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed && trimmed.toLowerCase().includes(needle)) {
+      return trimmed.length > 140 ? `${trimmed.slice(0, 140)}…` : trimmed;
+    }
+  }
+  return null;
+}
+
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
@@ -750,6 +824,7 @@ Commands:
   why decision add --title "..." [--context "..."] [--decision "..."] [--rationale "..."]
   why capture <transcript.jsonl> [--format claude-code|why-jsonl] [--label "..."]
   why log [--limit N]                           decisions and captured changes
+  why search <query> [--limit N]                find why something exists across decisions and changes
   why recap [--since 24h|7d|<date>]             summarize recent agent activity and attention items
   why status                                    count changes needing review
   why doctor                                    check store health, guardrails, hooks, and secret patterns

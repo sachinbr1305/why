@@ -481,3 +481,38 @@ test('enforces configurable guardrails, excludePaths, secret warnings, and why d
   assert.match(doctorText, /github-token/);
   assert.doesNotMatch(doctorText, new RegExp(fakeToken));
 });
+
+test('searches decisions and captured changes to answer why something exists', async () => {
+  const root = project();
+  await main(['init', root], captureOutput().io);
+  const decisionOut = captureOutput();
+  await main(['decision', 'add', '--title', 'Use exponential backoff', '--rationale', 'Avoid thundering herds during outages.'], decisionOut.io, root);
+  const decisionId = decisionOut.output[0].split(' ')[0];
+
+  const source = transcript(root, [
+    { type: 'session', sessionId: 'session-search', agent: 'Example Agent' },
+    { type: 'request', text: 'Prevent thundering herds on retry.' },
+    {
+      type: 'edit',
+      path: 'src/backoff.js',
+      tool: 'replace',
+      sourceStep: 'step-3',
+      agentRemark: 'Added jittered backoff cap.',
+      hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ['-retry();', '+retryWithBackoff();'] }],
+    },
+  ]);
+  const capOut = captureOutput();
+  await main(['capture', source, '--format', 'why-jsonl', '--label', 'Retry jitter'], capOut.io, root);
+  const changeId = capOut.output[0].split(' ')[0];
+
+  const found = captureOutput();
+  await main(['search', 'thundering'], found.io, root);
+  const text = found.output.join('\n');
+  assert.match(text, new RegExp(decisionId));
+  assert.match(text, new RegExp(changeId));
+  assert.match(text, /thundering herds/i);
+
+  const missing = captureOutput();
+  await main(['search', 'nonexistent-term-xyz'], missing.io, root);
+  assert.match(missing.output.join('\n'), /No decisions or change records matching/);
+});

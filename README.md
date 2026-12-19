@@ -150,6 +150,7 @@ These sources support the design choices above; they do not establish that `why`
 | `why decision add --title "..." [--context "..."] [--decision "..."] [--rationale "..."]` | Record a design decision. Optional fields: `--alternatives`, `--consequences`, and `--status proposed\|accepted\|rejected\|superseded`. |
 | `why capture <file.jsonl> [--format claude-code\|why-jsonl] [--label "..."] [--session-id ID]` | Import supported Claude Code evidence or agent-neutral `why-jsonl` events. |
 | `why log [--limit N]` | Show decisions and captured changes in time order. |
+| `why search <query> [--limit N]` | Search decisions, goals, requests, file paths, remarks, and reported tests to answer why something exists. |
 | `why recap [--since 24h\|7d\|<date>]` | Summarize recent changes, decisions, abandoned tasks, review backlog, and commit audit status. |
 | `why status` | Count changes needing review, including stale acknowledgements. |
 | `why doctor` | Check store health, active guardrails, hooks status, task counts, and potential secret patterns across `.why/` (never prints matched values). |
