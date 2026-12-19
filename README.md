@@ -6,6 +6,13 @@
 
 <p align="center"><strong>Git records what changed. <code>why</code> keeps the evidence for why it changed.</strong></p>
 
+<p align="center">
+  <a href="https://github.com/sachinbr1305/why/releases/latest"><img src="https://img.shields.io/github/v/release/sachinbr1305/why?color=34d399" alt="Latest release" /></a>
+  <a href="https://github.com/sachinbr1305/why/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sachinbr1305/why/ci.yml?branch=main&label=CI" alt="CI status" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8" alt="MIT license" /></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20-a78bfa" alt="Node 20+" />
+</p>
+
 `why` is a local-first CLI that connects design decisions to AI coding-agent edits. It records decisions in readable Markdown, captures structured task evidence, and fingerprints the actual staged Git diff in a change capsule.
 
 > **Illustrative visuals** using synthetic sample data. This project is a CLI, not a graphical app.
@@ -309,6 +316,8 @@ More trade-offs and follow-up ideas are in [docs/design.md](./docs/design.md).
 
 ## Desktop GUI (Rust)
 
+![Illustrative preview of the native Rust desktop GUI for why](./docs/why-gui-preview.svg)
+
 An optional native desktop companion built in Rust (`eframe`/`egui`) lives in [gui/](./gui/). It wraps the exact same `why` CLI and `.why/` `schemaVersion: 1` format in a calm, split-pane dark interface:
 
 - **Sidebar views:** `Recap`, `Git Audit` (with Strict Check), `History`, `Search`, `Line Blame`, and `Doctor & Hooks` (with one-click `Install Hooks`).
@@ -320,7 +329,18 @@ Build and run locally (requires Rust stable):
 cargo run --manifest-path gui/Cargo.toml --release
 ```
 
-Prebuilt native binaries for Windows, macOS, and Linux are built and attached to GitHub Releases automatically by [.github/workflows/release-gui.yml](./.github/workflows/release-gui.yml) when a `v*` tag is pushed (or via `workflow_dispatch`).
+### Releases & Downloads
+
+Prebuilt native binaries and Git-integrated installers are published automatically on [GitHub Releases](https://github.com/sachinbr1305/why/releases/latest) by [.github/workflows/release-gui.yml](./.github/workflows/release-gui.yml):
+
+| Asset | Platform | What it does |
+|---|---|---|
+| `why-gui-windows-x86_64.exe` | Windows (x64) | Native Rust desktop GUI |
+| `why-gui-macos-arm64` | macOS (Apple Silicon) | Native Rust desktop GUI |
+| `why-gui-linux-x86_64` | Linux (x64) | Native Rust desktop GUI |
+| `why-cli-portable.zip` | Cross-platform | Zero-dependency CLI + installers |
+| `why-install.ps1` | Windows (PowerShell) | Installs `why` & **`git why`** directly into Git |
+| `why-install.sh` | macOS / Linux | Installs `why` & **`git why`** directly into Git |
 
 ## Project layout
 
@@ -333,6 +353,7 @@ src/transcript.js          Claude Code and agent-neutral JSONL importers
 test/                      synthetic, offline node:test cases
 docs/design.md             Git comparison, threat boundaries, and failure modes
 gui/                       optional native Rust (eframe/egui) desktop GUI
+docs/why-gui-preview.svg    illustrative Rust desktop GUI preview
 docs/why-logo.svg           project logo (SVG)
 docs/why-demo.svg           animated workflow demo (SVG)
 docs/why-architecture.svg   Git-level provenance flow diagram

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="680" viewBox="0 0 1180 680" role="img" aria-labelledby="gui-title gui-desc">
+  <title id="gui-title">why Rust Desktop GUI preview</title>
+  <desc id="gui-desc">Illustrative preview of the native Rust eframe/egui split-pane desktop interface for why showing sidebar navigation, Git Audit list, and Inspector with syntax-colored diff.</desc>
+  <!-- Window outer frame -->
+  <rect x="8" y="8" width="1164" height="664" rx="18" fill="#0b1220" stroke="#26344d" stroke-width="2"/>
+
+  <!-- Left sidebar -->
+  <rect x="10" y="10" width="218" height="660" rx="16" fill="#101828"/>
+  <rect x="212" y="10" width="16" height="660" fill="#101828"/>
+  <line x1="228" y1="10" x2="228" y2="670" stroke="#26344d" stroke-width="1"/>
+
+  <!-- Brand -->
+  <rect x="26" y="28" width="32" height="32" rx="8" fill="#142036" stroke="#26344d" stroke-width="1"/>
+  <line x1="37" y1="36" x2="37" y2="52" stroke="#64748b" stroke-width="2"/>
+  <circle cx="37" cy="36" r="3" fill="#38bdf8"/>
+  <circle cx="37" cy="52" r="3" fill="#34d399"/>
+  <circle cx="48" cy="51" r="2.6" fill="#a78bfa"/>
+  <text x="68" y="43" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">why</text>
+  <text x="68" y="57" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">Git Provenance</text>
+
+  <!-- Sidebar items -->
+  <text x="28" y="96" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">VIEWS</text>
+  <text x="38" y="124" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">Recap</text>
+  <rect x="22" y="138" width="190" height="34" rx="9" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="38" y="160" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600">Git Audit</text>
+  <text x="38" y="196" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">History</text>
+  <text x="38" y="230" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">Search</text>
+  <text x="38" y="264" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">Line Blame</text>
+  <text x="38" y="298" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="13.5">Doctor &amp; Hooks</text>
+
+  <!-- Sidebar footer -->
+  <circle cx="32" cy="628" r="4" fill="#34d399"/>
+  <text x="44" y="632" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">Updated Git Audit</text>
+  <text x="28" y="652" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10.5">Local-first · zero telemetry</text>
+
+  <!-- Top toolbar -->
+  <line x1="228" y1="78" x2="1170" y2="78" stroke="#26344d" stroke-width="1"/>
+  <text x="252" y="42" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700">Git Audit</text>
+  <text x="252" y="62" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12">Commits and Why-Change trailer verification</text>
+
+  <text x="720" y="49" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="12">Repo:</text>
+  <rect x="758" y="30" width="290" height="30" rx="8" fill="#172235" stroke="#26344d" stroke-width="1"/>
+  <text x="772" y="49" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11.5">C:/projects/my-api</text>
+  <rect x="1064" y="29" width="84" height="32" rx="16" fill="#0d2a3f" stroke="#38bdf8" stroke-width="1.2"/>
+  <text x="1106" y="49" fill="#38bdf8" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Refresh</text>
+
+  <!-- Left card -->
+  <rect x="248" y="98" width="446" height="552" rx="14" fill="#172235" stroke="#26344d" stroke-width="1"/>
+  <text x="268" y="130" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12">Range:</text>
+  <rect x="314" y="112" width="166" height="28" rx="7" fill="#0f172a" stroke="#26344d" stroke-width="1"/>
+  <text x="326" y="130" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11">origin/main..HEAD</text>
+  <rect x="490" y="112" width="84" height="28" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="532" y="130" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" text-anchor="middle">Run Audit</text>
+  <rect x="582" y="112" width="92" height="28" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="628" y="130" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" text-anchor="middle">Strict Check</text>
+  <line x1="264" y1="154" x2="678" y2="154" stroke="#26344d" stroke-width="1"/>
+
+  <text x="268" y="186" fill="#34d399" font-family="Consolas, monospace" font-size="12">99aa11b  [verified]   Add bounded retries</text>
+  <text x="268" y="214" fill="#94a3b8" font-family="Consolas, monospace" font-size="12">b7c8d9e  [no capsule] Update README badges</text>
+  <text x="268" y="242" fill="#34d399" font-family="Consolas, monospace" font-size="12">e4f5a6b  [verified]   Guardrail secret scan</text>
+  <text x="268" y="270" fill="#fbbf24" font-family="Consolas, monospace" font-size="12">4c21a09  [mismatch]   Hotfix rebase conflict</text>
+  <text x="268" y="298" fill="#94a3b8" font-family="Consolas, monospace" font-size="12">a1b2c3d  [no capsule] Initial commit</text>
+  <text x="268" y="344" fill="#ecf1f8" font-family="Consolas, monospace" font-size="11.5">Audit summary: 2 verified, 1 mismatch,</text>
+  <text x="268" y="366" fill="#ecf1f8" font-family="Consolas, monospace" font-size="11.5">0 missing, 2 unlinked.</text>
+
+  <!-- Right card: Inspector -->
+  <rect x="710" y="98" width="442" height="552" rx="14" fill="#172235" stroke="#26344d" stroke-width="1"/>
+  <text x="730" y="130" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700">Inspector</text>
+  <text x="1032" y="130" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">☑ Include net diff</text>
+
+  <rect x="730" y="144" width="276" height="28" rx="7" fill="#0f172a" stroke="#26344d" stroke-width="1"/>
+  <text x="742" y="162" fill="#ecf1f8" font-family="Consolas, monospace" font-size="11.5">HEAD</text>
+  <rect x="1014" y="144" width="66" height="28" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="1047" y="162" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" text-anchor="middle">Inspect</text>
+  <rect x="1086" y="144" width="48" height="28" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="1110" y="162" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" text-anchor="middle">HEAD</text>
+
+  <rect x="730" y="182" width="68" height="26" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="764" y="199" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11" text-anchor="middle">Verify</text>
+  <rect x="806" y="182" width="108" height="26" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="860" y="199" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11" text-anchor="middle">Mark Reviewed</text>
+  <rect x="922" y="182" width="104" height="26" rx="7" fill="#1e2c44" stroke="#384e70" stroke-width="1"/>
+  <text x="974" y="199" fill="#ecf1f8" font-family="Segoe UI, Arial, sans-serif" font-size="11" text-anchor="middle">PR Markdown</text>
+
+  <line x1="726" y1="222" x2="1136" y2="222" stroke="#26344d" stroke-width="1"/>
+
+  <text x="730" y="252" fill="#ecf1f8" font-family="Consolas, monospace" font-size="12">Commit 99aa11b — Add bounded retries</text>
+  <text x="730" y="278" fill="#a78bfa" font-family="Consolas, monospace" font-size="11.5">Why-Change: C-20261219-a13c9f [verified]</text>
+  <text x="730" y="304" fill="#a78bfa" font-family="Consolas, monospace" font-size="11.5">Goal: Cap retries to prevent hangs</text>
+  <text x="730" y="338" fill="#38bdf8" font-family="Consolas, monospace" font-size="11.5">diff --git a/src/api.js b/src/api.js</text>
+  <text x="730" y="362" fill="#38bdf8" font-family="Consolas, monospace" font-size="11.5">@@ -12,1 +12,1 @@</text>
+  <text x="730" y="388" fill="#fb7185" font-family="Consolas, monospace" font-size="11.5">- return fetch(url);</text>
+  <text x="730" y="414" fill="#34d399" font-family="Consolas, monospace" font-size="11.5">+ return retry(() =&gt; fetch(url), { max: 3 });</text>
+
+  <text x="730" y="624" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">Illustrative preview · synthetic sample data</text>
+</svg>
