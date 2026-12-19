@@ -18,9 +18,10 @@
 
 ### Narrated explainer video (2m 24s, 1080p, neural voice)
 
-[![Watch the narrated why explainer video](./docs/why-explainer-poster.jpg)](./docs/why-explainer.mp4)
+[![Animated preview of the 8-scene why explainer video — click for full video with neural voiceover](./docs/why-explainer.gif)](./docs/why-explainer.mp4)
 
-[Watch/download `docs/why-explainer.mp4` (6.9 MiB)](./docs/why-explainer.mp4) or [listen to audio only (`docs/why-explainer.mp3`, 1.1 MiB)](./docs/why-explainer.mp3).
+> GitHub READMEs auto-play `.gif` and `.svg` inline, not raw `.mp4` files committed to a repo.
+> **Click the animation above** (or [download `docs/why-explainer.mp4` — 6.9 MiB](./docs/why-explainer.mp4)) for the full 1080p narrated version, or [listen to audio only (`docs/why-explainer.mp3`, 1.1 MiB)](./docs/why-explainer.mp3).
 
 <details>
 <summary>Read transcript</summary>
@@ -304,6 +305,7 @@ docs/why-logo.svg           project logo (SVG)
 docs/why-demo.svg           animated workflow demo (SVG)
 docs/why-architecture.svg   Git-level provenance flow diagram
 docs/why-cli-preview.svg   illustrative terminal preview
+docs/why-explainer.gif      inline looping GitHub README preview GIF
 docs/why-explainer.mp3      2m24s neural-voice audio explainer
 docs/why-explainer.mp4      2m24s 8-scene narrated 1080p explainer video
 docs/why-explainer-poster.jpg  poster thumbnail for explainer video
