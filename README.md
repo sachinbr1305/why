@@ -10,7 +10,10 @@
 
 > **Illustrative visuals** using synthetic sample data. This project is a CLI, not a graphical app.
 
-![Animated why workflow demo](./docs/why-demo.svg)
+![Animated why workflow demo]
+https://github.com/user-attachments/assets/dea3435c-a16c-4e1f-9570-a1becb3ab035
+
+
 
 ![How why attaches provenance to Git](./docs/why-architecture.svg)
 
