@@ -57,6 +57,16 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Package portable CLI + installers
+        run: |
+          mkdir -p dist
+          zip -r dist/why-cli-portable.zip bin src scripts package.json LICENSE README.md FORMAT.md
+          cp scripts/install.ps1 dist/why-install.ps1
+          cp scripts/install.sh dist/why-install.sh
+
       - name: Download built binaries
         uses: actions/download-artifact@v4
         with:

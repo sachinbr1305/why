@@ -56,9 +56,22 @@ For development, from this repository:
 ```powershell
 npm link
 why --help
+git why --help
 ```
 
-Or run it without linking:
+Or run the cross-platform installer to register both `why` and **`git why`** directly with Git (like `git-lfs`):
+
+```powershell
+# Windows (PowerShell)
+.\scripts\install.ps1
+```
+
+```bash
+# macOS / Linux
+bash ./scripts/install.sh
+```
+
+Or run it without installing:
 
 ```powershell
 node .\bin\why.js --help

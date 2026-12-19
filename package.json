@@ -4,7 +4,8 @@
   "description": "A lightweight, human- and agent-friendly record of why code changed",
   "type": "module",
   "bin": {
-    "why": "./bin/why.js"
+    "why": "./bin/why.js",
+    "git-why": "./bin/git-why.js"
   },
   "files": [
     "bin",
