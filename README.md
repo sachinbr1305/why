@@ -232,6 +232,18 @@ More trade-offs and follow-up ideas are in [docs/design.md](./docs/design.md).
 - `maxFilesPerCapsule`, `maxPatchBytes`, and `maxEventTextChars` are soft warning thresholds; Git diff execution uses a 64 MiB buffer so large diffs don't crash.
 - `warnOnPotentialSecrets` warns during `why record` and `why doctor` when common token/key patterns appear — it prints pattern names and file paths only, never matched values.
 
+## Scale, concurrency & corner cases (1,000+ developers / large repos)
+
+| Scenario / corner case | How `why` handles it | Honest limit at extreme scale |
+|---|---|---|
+| **1,000+ developers / parallel agents** | IDs use timestamp + random hex (`D-`, `C-`, `T-`); capsules are immutable; link/review receipts are unique append-only files. Concurrent tasks in one clone use separate Git worktrees. | Simultaneous edits to the same `D-...md` decision file can still conflict in Git; contradictory `link`/`unlink` events need human resolution. |
+| **Large repos & big diffs** | Git subprocesses use a **64 MiB** buffer (avoiding Node's 1 MiB `ENOBUFS` crash). `why log`, `why search`, and `why blame` use a single-pass `commitIndex` instead of N+1 `git log` calls. | Very large flat `.why/changes/` directories (10,000+ capsules) will eventually benefit from yearly sharding or an opt-in local index cache. |
+| **Generated / vendored / lockfile noise** | Set `guardrails.excludePaths` in `.why/config.json` (e.g. `["dist/**", "coverage/**"]`) to keep generated paths out of cleanliness checks and diff hashes. | `why init` manages one store root; multi-team monorepos share one config unless split into separate repos. |
+| **Rebase, amend, & squash drift** | `Why-Change: <C-ID>` travels with the commit message. `why audit --strict` re-hashes the code diff (excluding `.why/**`) and flags `[mismatch]` if a rebase/conflict/amend changed a byte, or `[missing capsule]` if the file is absent. | Server-side squash merges must preserve the trailer; squashing multiple capsules into one commit will report a mismatch against individual patch hashes. |
+| **Agent skips `why` / edits via shell** | No fake provenance is invented: commits show `[no capsule]`, `why blame file:line` reports no trailer, and prior acknowledgements on touched files turn `stale`. | Claude Code fallback import only supports `Edit`, `MultiEdit`, and `Write` patches (not shell/delete/rename edits). |
+| **Secrets, symlinks, & path traversal** | Out-of-project and existing symlinked paths are excluded; transcript imports are capped at 100 MiB; ANSI/control escapes are stripped from CLI output; `why doctor` flags common secret patterns without printing values. | Regex secret scanning is best-effort, not full DLP. Inspect `.why/` before pushing to a public repo. |
+| **False test claims / review fatigue** | Task test events are labeled `reported` (never certified). Review receipts track per-file SHA-256 so any byte change conservatively triggers `needs re-review`. | Formatting-only edits on hot files mark prior acknowledgements stale until re-acknowledged. |
+
 ## Privacy and versioning
 
 - Records are local plain files in `.why/`; there is no server, account, model call, or telemetry.
