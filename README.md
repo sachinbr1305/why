@@ -1,0 +1,225 @@
+# why
+
+**Git records what changed. `why` keeps the evidence for why it changed.**
+
+`why` is a local-first CLI that connects design decisions to AI coding-agent edits. It records decisions in readable Markdown, captures structured task evidence, and fingerprints the actual staged Git diff in a change capsule.
+
+> **Illustrative terminal preview** using synthetic sample data. This project currently has a CLI, not a graphical app.
+
+![Illustrative why review workflow in a terminal](./docs/why-cli-preview.svg)
+
+`why` complements Git; it does not replace Git, code review, tests, or engineering judgment. An agent's explanation is evidence, not proof; a review acknowledgement is not test success or release approval.
+
+## What Git does, and what `why` adds
+
+| Git is authoritative for | `why` adds |
+|---|---|
+| File snapshots, diffs, branches, merges, and commit history | The task goal, requests, decisions, and edit evidence associated with a change |
+| Commit identity and authorship | Lightweight design decisions, including rationale and alternatives |
+| Reviewing source changes | A capsule hash of the staged diff and explicit review freshness checks |
+| Sharing code history | A `Why-Change` commit trailer that connects code history to its capsule |
+
+Use Git to answer **what is in the code and how it changed**. Use `why` to navigate **what was asked, what decisions were made, and which observed events relate to the diff**. Git remains authoritative for code.
+
+## Requirements and install
+
+- Node.js 20+
+- Git for the task/capsule workflow. Transcript import and decision records also work without Git.
+
+For development, from this repository:
+
+```powershell
+npm link
+why --help
+```
+
+Or run it without linking:
+
+```powershell
+node .\bin\why.js --help
+```
+
+## Recommended Git-native workflow
+
+Run inside a Git project with a clean code worktree:
+
+```powershell
+why init
+
+$decisionOutput = why decision add --title "Bound retries" --context "Transient failures can hang a request." --decision "Retry a limited number of times with backoff." --rationale "Improve resilience without unbounded latency."
+$decisionId = ($decisionOutput | Select-Object -First 1).Split(' ')[0]
+
+$taskOutput = why start --goal "Implement bounded retries" --agent "Claude Code"
+$taskId = ($taskOutput | Select-Object -First 1).Split(' ')[0]
+
+# The agent or its adapter records these events as it works.
+why record $taskId --type request --text "Keep retries bounded."
+why record $taskId --type decision --decision-id $decisionId --text "Use exponential backoff with a fixed attempt limit."
+why record $taskId --type edit --path "src/api.js" --tool "Edit" --step "tool-call-17" --text "Apply the bounded retry helper."
+
+# After running tests, record their outcome; this is reported evidence, not independently verified.
+why record $taskId --type test --command "npm test" --exit-code 0 --scope "unit suite"
+
+# Stage intended code changes before finishing.
+git add -- src/
+$finishOutput = why finish $taskId
+$changeId = ($finishOutput | Select-Object -First 1).Split(' ')[0]
+
+# Commit the capsule alongside code; the trailer survives ordinary rebases.
+git add -- .why/decisions/ .why/changes/$changeId.json
+git commit -m "Add bounded retries" -m "Why-Change: $changeId"
+
+why verify $changeId
+why show $changeId
+why diff $changeId
+
+# After inspecting the code and checks:
+why review mark $changeId
+```
+
+`why init` creates `.why/` in the current folder (or the optional directory argument). Other commands search the current directory and its parents. `why start` records the current commit and requires a clean code worktree. It refuses parallel active tasks in the same worktree; use a separate Git worktree for concurrent agents. `why finish` requires all intended code changes to be staged and no unstaged or untracked code, then fingerprints that exact staged diff.
+
+The agent or an adapter must call `why record` for live task events; the CLI does not secretly observe every tool call. Use `why capture` as a fallback for completed sessions.
+
+### Practical review loop
+
+1. Record meaningful design choices with `why decision add`; small implementation details do not need an ADR.
+2. Start a task and record requests, decisions, edits, and test runs as they happen.
+3. Stage the final code diff and run `why finish`. Paths and the patch hash come from Git, not the agent's summary.
+4. Commit the capsule with the `Why-Change: <C-ID>` trailer. `why verify` and `why log` find commits by that trailer, including after rebases that preserve commit messages.
+5. Compare `why diff` with the code and inspect tests, then run `why review mark`. This self-attestation records hashes of current files; it cannot prove that a person inspected them or certify correctness.
+
+## FAQ and design choices
+
+### Does `why` replace Git?
+
+No. Git remains authoritative for code, branches, merges, and commits. `why` adds a small record that connects intent and selected evidence to a fingerprinted Git patch.
+
+### Why use a commit trailer instead of a Git note?
+
+`Why-Change: <C-ID>` is a conventional key-value trailer in the commit message, so the change ID travels with the commit message and can be found with ordinary Git history searches. Git notes are also a valid alternative: they annotate Git objects without modifying them, but are stored in separate refs that teams need to distribute and merge. `why` chooses trailers for a straightforward, visible link; it does not claim trailers are universally better.
+
+### Does the capsule prove the agent wrote every line or that the change is correct?
+
+No. The SHA-256 fingerprint checks whether a Git patch matches the captured patch bytes. It does not prove authorship, intent, review, test execution, or correctness. Test outcomes entered with `why record` are caller-reported. Verify and review the code independently.
+
+### Will verification always survive a rebase or squash?
+
+The trailer can be found after a rebase if the commit message is preserved, and verification checks the commit's patch rather than assuming its old commit hash. The patch fingerprint is exact: conflict resolution or other patch changes can make verification fail even when the trailer remains. Preserve the trailer when squashing, then inspect the reported diff and resolve any mismatch deliberately.
+
+### Does `why` capture every agent action or store full conversations?
+
+No. Task events are recorded only when the agent or user calls `why record`. Transcript import is a manual fallback for supported Claude Code events or the documented JSONL format. The tool keeps selected evidence, not the full conversation; unsupported edits may be missing.
+
+### Can several agents work at once?
+
+Use a separate Git worktree for each active capsule. A worktree has one active task so staged changes cannot silently combine work from concurrent agents.
+
+### Is this the same as agent observability?
+
+No. Provider session tools can preserve conversational context within their supported surfaces, while OpenTelemetry's GenAI conventions define spans, metrics, and events for runtime telemetry. Those solve different problems and can complement `why`: this project focuses on a portable, repository-local link between selected intent/evidence and a Git patch. It is not a full transcript archive, tracing backend, or agent platform.
+
+### What data leaves my machine?
+
+Nothing is sent by this CLI: it makes no server or model calls. If `.why/` is committed or pushed, its selected requests, remarks, and patches become repository data. Review for secrets and sensitive content before sharing.
+
+## Research and related approaches
+
+This is a focused design comparison, not an exhaustive product survey (sources reviewed 2026-12-19):
+
+| Approach | What its official documentation says it provides | How it relates to `why` |
+|---|---|---|
+| [Git commit trailers](https://git-scm.com/docs/git-interpret-trailers) | Key-value metadata at the end of a commit message; Git can add or parse trailer blocks. | Used for the capsule-to-commit pointer, not as a substitute for the capsule. |
+| [Git notes](https://git-scm.com/docs/git-notes) | Notes annotate Git objects without changing them and are stored under a notes ref by default. | A possible alternative for metadata; `why` uses the more visible commit-message link and keeps detailed evidence in project files. |
+| [GitHub Copilot sessions](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github) | Copilot sessions represent conversation/activity and can continue across supported Copilot surfaces. | Provider-managed conversation continuity is complementary to `why`'s selected, Git-linked project evidence. |
+| [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) | Shared conventions for GenAI spans, metrics, and events, including client and MCP conventions. | Runtime telemetry is a different layer; `why` records source-change context and a Git patch fingerprint. |
+
+These sources support the design choices above; they do not establish that `why` is more secure or comprehensive than other tools.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `why init [directory]` | Initialize a project-local `.why/` store. |
+| `why start --goal "..." [--agent "..."]` | Start one traceable task from the current Git commit. |
+| `why record <T-ID> --type request\|decision\|edit\|test ...` | Append a structured event. Decisions accept `--decision-id`; edits accept `--path`, `--tool`, `--step`, and `--text`; tests accept `--command`, `--exit-code`, and optional `--scope`. |
+| `why finish <T-ID>` | Require staged, clean code; write an immutable capsule containing the Git diff hash and changed paths. |
+| `why abandon <T-ID> --reason "..."` | Close an unfinished task without creating a change capsule. |
+| `why decision add --title "..." [--context "..."] [--decision "..."] [--rationale "..."]` | Record a design decision. Optional fields: `--alternatives`, `--consequences`, and `--status proposed\|accepted\|rejected\|superseded`. |
+| `why capture <file.jsonl> [--format claude-code\|why-jsonl] [--label "..."] [--session-id ID]` | Import supported Claude Code evidence or agent-neutral `why-jsonl` events. |
+| `why log [--limit N]` | Show decisions and captured changes in time order. |
+| `why status` | Count changes needing review, including stale acknowledgements. |
+| `why show <D-ID\|C-ID>` | Inspect a decision or a captured change and its evidence. |
+| `why blame <file>` | Show captured agent edits for a project-relative file. |
+| `why review [C-ID]` | List changes awaiting review or re-review. |
+| `why review mark <C-ID>` | Acknowledge the current snapshots of a change's files. |
+| `why verify <C-ID>` / `why diff <C-ID>` | Verify or display the staged/committed Git diff against the capsule hash. |
+| `why link <D-ID> <C-ID>` / `why unlink <D-ID> <C-ID>` | Add or remove a decision link without rewriting captured evidence. |
+
+Quote values that contain spaces. A decision field omitted on the command line is marked “Not recorded”; it is never generated.
+
+## Agent-neutral JSONL fallback
+
+For agents other than Claude Code, produce one JSON object per line and import it with `--format why-jsonl`:
+
+```json
+{"type":"session","sessionId":"session-123","agent":"Example Agent"}
+{"type":"request","text":"Keep retries bounded."}
+{"type":"edit","path":"src/retry.js","tool":"replace","sourceStep":"step-7","agentRemark":"I capped the retry count.","hunks":[{"oldStart":2,"oldLines":1,"newStart":2,"newLines":1,"lines":["-retry();","+retry({ maxAttempts: 3 });"]}]}
+```
+
+`path` should be relative to the initialized project. Edit events use unified-diff hunk fields. Unknown event types and malformed lines are skipped; unsupported edits and paths outside the project are reported. Do not send secrets or whole conversations when only relevant evidence is needed.
+
+## Transcript fallback and current limits
+
+`why capture` stores selected requests, nearby agent remarks, patch hunks, and a SHA-256 digest; it does not copy the full transcript. It excludes out-of-project and symlinked paths, caps transcript inputs at 100 MiB, deduplicates exact imports, and refuses changed snapshots of an already captured session to avoid duplicate history. Capture completed sessions once; incremental live imports are not implemented.
+
+The Claude Code adapter supports `Edit`, `MultiEdit`, and `Write` results with `toolUseResult.structuredPatch`. It does not capture shell edits, deletes, renames, or every agent tool; compare with `git status` and `git diff`. Other agents can use the JSONL format, but no adapters are bundled yet.
+
+Test events recorded by `why record` are explicitly **reported**, not independently executed or verified. The current CLI has no automatic agent hooks, user identity, authorization, signatures, or policy enforcement.
+
+## When things can go wrong
+
+| Risk | Current handling and remaining limit |
+|---|---|
+| An agent remark sounds convincing but is wrong | It is displayed as evidence, not fact; inspect code and tests. |
+| A reviewed file changes later | Per-file SHA-256 snapshots mark the acknowledgement stale. Any byte change conservatively requires re-review. |
+| Duplicate transcript import | Exact content hashes deduplicate; changed session snapshots are refused. |
+| Parallel branches allocate the same decision ID | IDs include a timestamp and random suffix; edits to the same decision file can still conflict in Git. |
+| A commit's hash changes after rebase | The `Why-Change` trailer is used instead of pinning one commit hash. A squash merge must preserve the trailer. |
+| A commit contains unrelated changes | `why finish` fingerprints the staged diff, but the trailer cannot prove authorship of every hunk. Review the diff. |
+| Shell commands or other tools changed files | The Claude importer is limited to supported edit tools. Compare against Git. |
+| A test is assumed to have passed | Test events are reported evidence; `why` does not run or certify tests. |
+| Prompt/code secrets are captured | Everything stays local; inspect records before committing or sharing `.why/`. |
+| Acknowledgement is mistaken for identity or approval | Receipts record time and file hashes only; no identity, authorization, or release approval is implied. |
+
+More trade-offs and follow-up ideas are in [docs/design.md](./docs/design.md).
+
+## Privacy and versioning
+
+- Records are local plain files in `.why/`; there is no server, account, model call, or telemetry.
+- Requests, remarks, and patches can contain sensitive project material. Inspect them before committing or sharing.
+- Git-version `.why/` if the team should share traceability. Add `.why/` to the project's `.gitignore` if records must remain local.
+- `.why/work/` is ignored locally by `.why/.gitignore`; it contains unfinished task event logs and should not be committed.
+- Terminal control sequences in imported text are removed from CLI display.
+
+## Project layout
+
+```text
+bin/why.js                 executable CLI entry point
+src/cli.js                 commands and terminal output
+src/store.js               project store and immutable review/link events
+src/git-capsule.js         staged diff fingerprinting and trailer lookup
+src/transcript.js          Claude Code and agent-neutral JSONL importers
+test/                      synthetic, offline node:test cases
+docs/design.md             Git comparison, threat boundaries, and failure modes
+docs/why-cli-preview.svg   illustrative terminal preview
+```
+
+## Development
+
+```powershell
+npm test
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) for project rules.
