@@ -16,11 +16,11 @@
 
 ![Illustrative why Git-level CLI review preview in a terminal](./docs/why-cli-preview.svg)
 
-### Narrated explainer video (1m 17s, 1080p)
+### Narrated explainer video (2m 24s, 1080p, neural voice)
 
 [![Watch the narrated why explainer video](./docs/why-explainer-poster.jpg)](./docs/why-explainer.mp4)
 
-[Watch/download `docs/why-explainer.mp4` (4.9 MiB)](./docs/why-explainer.mp4) or [listen to audio only (`docs/why-explainer.mp3`, 533 KiB)](./docs/why-explainer.mp3).
+[Watch/download `docs/why-explainer.mp4` (6.9 MiB)](./docs/why-explainer.mp4) or [listen to audio only (`docs/why-explainer.mp3`, 1.1 MiB)](./docs/why-explainer.mp3).
 
 <details>
 <summary>Read transcript</summary>
@@ -304,8 +304,8 @@ docs/why-logo.svg           project logo (SVG)
 docs/why-demo.svg           animated workflow demo (SVG)
 docs/why-architecture.svg   Git-level provenance flow diagram
 docs/why-cli-preview.svg   illustrative terminal preview
-docs/why-explainer.mp3      1-minute spoken audio explainer
-docs/why-explainer.mp4      1m17s narrated 1080p explainer video
+docs/why-explainer.mp3      2m24s neural-voice audio explainer
+docs/why-explainer.mp4      2m24s 8-scene narrated 1080p explainer video
 docs/why-explainer-poster.jpg  poster thumbnail for explainer video
 ```
 
